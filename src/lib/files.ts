@@ -17,6 +17,16 @@ export async function pickPdfs(multiple: boolean): Promise<FileSystemFileHandle[
 }
 
 /** Returns null when the user cancels. */
+export async function pickFolder() {
+  try {
+    return await window.showDirectoryPicker({ mode: 'read' })
+  } catch (error) {
+    if (isCancel(error)) return null
+    throw error
+  }
+}
+
+/** Returns null when the user cancels. */
 export async function pickCopyTarget(original: FileSystemFileHandle, name: string) {
   try {
     return await window.showSaveFilePicker({ suggestedName: name, startIn: original, types: PDF_TYPES })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Pen } from './components/DrawLayer'
-import { DEFAULT_GROUP_COLOR, GroupDialog } from './components/GroupDialog'
+import { DEFAULT_GROUP_COLOR, GroupDialog, type GroupEdit } from './components/GroupDialog'
 import { Header } from './components/Header'
 import { PdfDocument } from './components/PdfDocument'
 import { Home } from './components/Home'
@@ -9,7 +9,19 @@ import { Sidebar, type Selection } from './components/Sidebar'
 import { Button, Dialog } from './components/ui'
 import { Whiteboard } from './components/Whiteboard'
 import { canLinkFiles, isBrave, pickPdfs } from './lib/files'
-import { deleteBoard, deleteFileData, getHandle, setHandle, useLibrary, type FileLink, type Group } from './lib/store'
+import { useFolderSync, withFilesLocked } from './lib/folder-sync'
+import {
+  deleteBoard,
+  deleteFileData,
+  deleteFolder,
+  getHandle,
+  readLibrary,
+  setFolder,
+  setHandle,
+  useLibrary,
+  type FileLink,
+  type Group,
+} from './lib/store'
 import { useSpaceHeld } from './lib/use-space-held'
 
 const DEFAULT_PEN: Pen = { tool: 'pen', color: '#2446b8', highlight: '#ffe100', size: 3 }
@@ -32,6 +44,15 @@ const HELP_TEXT = isBrave
   ? 'Go to brave://flags/#file-system-access-api, choose Enabled and relaunch Brave. Then press + again.'
   : 'This browser does not let websites open and save files on your PC. Whiteboards work here, but groups and whiteboards you make here do not move to the other browser.'
 
+/** A PDF removed by hand must not come back with the next look into the linked folder. */
+function withoutFile(group: Group, id: string): Group {
+  const file = group.files.find((f) => f.id === id)
+  if (!file) return group
+  const files = group.files.filter((f) => f !== file)
+  if (!group.folder || !file.fromFolder) return { ...group, files }
+  return { ...group, files, folder: { ...group.folder, ignored: [...group.folder.ignored, file.name] } }
+}
+
 type Confirm = { title: string; text: string; action: string; run: () => void }
 
 export function App() {
@@ -45,6 +66,12 @@ export function App() {
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [editedGroup, setEditedGroup] = useState<string | null>(null)
   const [browserHelp, setBrowserHelp] = useState(false)
+
+  const { states: folderStates, sync, allowFolder } = useFolderSync(
+    library !== null,
+    selected?.type === 'file' ? selected.id : undefined,
+    change,
+  )
 
   const setPen = useCallback((next: Partial<Pen>) => setPenState((p) => ({ ...p, ...next })), [setPenState])
   const toggleDark = () => {
@@ -83,33 +110,58 @@ export function App() {
 
   /** Links files to a group and opens the first. A file that is already there is opened, not added twice. */
   const linkFiles = async (groupId: string, handles: FileSystemFileHandle[]) => {
-    const group = library.groups.find((g) => g.id === groupId)
-    if (!group || handles.length === 0) return
-    const known = await Promise.all(group.files.map(async (file) => ({ file, handle: await getHandle(file.id) })))
-    const added: FileLink[] = []
-    let first: string | undefined
-    for (const handle of handles) {
-      let id: string | undefined
-      for (const k of known) if (k.handle && (await k.handle.isSameEntry(handle))) id = k.file.id
-      if (!id) {
-        id = crypto.randomUUID()
-        added.push({ id, name: handle.name })
+    const first = await withFilesLocked(async () => {
+      const group = (await readLibrary()).groups.find((g) => g.id === groupId)
+      if (!group) return
+      const known = await Promise.all(group.files.map(async (file) => ({ file, handle: await getHandle(file.id) })))
+      const added: FileLink[] = []
+      let first: string | undefined
+      for (const handle of handles) {
+        let id: string | undefined
+        for (const k of known) if (await k.handle?.isSameEntry(handle)) id = k.file.id
+        if (!id) {
+          id = crypto.randomUUID()
+          added.push({ id, name: handle.name })
+        }
+        await setHandle(id, handle)
+        first ??= id
       }
-      await setHandle(id, handle)
-      first ??= id
-    }
+      const names = new Set(added.map((f) => f.name))
+      await change((l) => ({
+        ...l,
+        groups: mapGroup(l.groups, groupId, (g) => ({
+          ...g,
+          collapsed: false,
+          files: [...g.files, ...added],
+          folder: g.folder && { ...g.folder, ignored: g.folder.ignored.filter((name) => !names.has(name)) },
+        })),
+      }))
+      return first
+    })
+    if (first) setSelected({ type: 'file', id: first })
+  }
+
+  const saveGroup = async (id: string, { name, color, folder }: GroupEdit) => {
+    if (folder) await setFolder(id, folder)
     await change((l) => ({
       ...l,
-      groups: mapGroup(l.groups, groupId, (g) => ({ ...g, collapsed: false, files: [...g.files, ...added] })),
+      groups: mapGroup(l.groups, id, (g) => {
+        const next = { ...g, name, color }
+        if (folder === undefined) return next
+        // PDFs from the old folder stay in the group as ordinary links.
+        const files = g.files.map(({ id, name }) => ({ id, name }))
+        return { ...next, files, folder: folder ? { name: folder.name, ignored: [] } : undefined }
+      }),
     }))
-    setSelected({ type: 'file', id: first! })
+    if (folder === null) await deleteFolder(id)
+    if (folder !== undefined) await sync()
   }
 
   const addFiles = async (id: string) =>
     canLinkFiles ? linkFiles(id, await pickPdfs(true)) : setBrowserHelp(true)
 
   const removeFile = async (id: string) => {
-    await change((l) => ({ ...l, groups: l.groups.map((g) => ({ ...g, files: g.files.filter((f) => f.id !== id) })) }))
+    await change((l) => ({ ...l, groups: l.groups.map((g) => withoutFile(g, id)) }))
     await deleteFileData(id)
   }
 
@@ -134,7 +186,7 @@ export function App() {
       action: 'Remove',
       run: async () => {
         await change((l) => ({ ...l, groups: l.groups.filter((g) => g.id !== group.id) }))
-        await Promise.all(group.files.map((f) => deleteFileData(f.id)))
+        await Promise.all([deleteFolder(group.id), ...group.files.map((f) => deleteFileData(f.id))])
       },
     })
 
@@ -218,6 +270,8 @@ export function App() {
         addFiles={addFiles}
         atHome={!file && !board}
         removeFile={askRemoveFile}
+        folderStates={folderStates}
+        allowFolder={allowFolder}
       />
       <ResizeHandle width={sidebarWidth} {...SIDEBAR} onChange={setSidebarWidth} />
       <main className="flex min-w-0 flex-1">{content}</main>
@@ -226,7 +280,7 @@ export function App() {
           group={edited}
           onClose={() => setEditedGroup(null)}
           onSave={(next) => {
-            change((l) => ({ ...l, groups: mapGroup(l.groups, edited.id, (g) => ({ ...g, ...next })) }))
+            saveGroup(edited.id, next)
             setEditedGroup(null)
           }}
           onRemove={() => {

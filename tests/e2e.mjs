@@ -26,6 +26,7 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 800 
 await context.addInitScript(() => {
   const root = () => navigator.storage.getDirectory()
   window.showOpenFilePicker = async () => Promise.all(window.pick.map(async (n) => (await root()).getFileHandle(n)))
+  window.showDirectoryPicker = async () => (await root()).getDirectoryHandle('semester')
   window.showSaveFilePicker = async (o) => (await root()).getFileHandle(o.suggestedName, { create: true })
   // The private file system needs no permission and lacks these two methods in some versions.
   FileSystemHandle.prototype.queryPermission = async () => window.permission ?? 'granted'
@@ -111,6 +112,7 @@ try {
   await number.fill('1')
   await number.press('Enter')
   await until(async () => (await topOf(1)) > 70, 'back to page 1')
+  await page.locator('[data-page="0"] [data-testid=draw-layer]').waitFor()
 
   // Draw in two colors, erase one, undo, redo.
   await drag([[500, 350], [600, 400], [700, 330]])
@@ -296,6 +298,69 @@ try {
   await button('Home').click()
   await main.getByRole('button', { name: 'Whiteboard 1' }).click()
   await main.getByRole('heading', { name: 'Whiteboard 1' }).waitFor()
+
+  // A linked folder fills its group by itself.
+  const inFolder = (add, remove = []) =>
+    page.evaluate(
+      async ([data, add, remove]) => {
+        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+        const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('semester', { create: true })
+        for (const name of add) {
+          const w = await (await folder.getFileHandle(name, { create: true })).createWritable()
+          await w.write(bytes)
+          await w.close()
+        }
+        for (const name of remove) await folder.removeEntry(name)
+        window.dispatchEvent(new Event('focus'))
+      },
+      [pdf, add, remove],
+    )
+  await inFolder(['week 1.pdf', 'todo.txt'])
+  await button('New group').click()
+  await page.getByPlaceholder('Class name').fill('Statistics')
+  await page.keyboard.press('Enter')
+  await inSidebar('Edit Statistics').click()
+  await button('Link a folder').click()
+  await page.getByRole('dialog').getByText('semester').waitFor()
+  await shot('12-link-folder')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+
+  await inSidebar('week 1').waitFor()
+  assert.equal(await inSidebar('todo.txt').count(), 0)
+  await inFolder(['week 10.pdf', 'week 2.pdf'])
+  await inSidebar('week 10').waitFor()
+  const names = await page.getByRole('navigation').getByRole('region', { name: 'Statistics' }).locator('li').allInnerTexts()
+  assert.deepEqual(names.map((n) => n.trim()), ['week 1', 'week 2', 'week 10'])
+
+  // Removed by hand stays away, deleted from the folder disappears, and a restart asks for one click.
+  await inSidebar('Remove week 2.pdf from group').click()
+  await button('Remove').click()
+  await inFolder([], ['week 1.pdf'])
+  await inSidebar('week 1').waitFor({ state: 'detached' })
+  await page.reload()
+  await inSidebar('Sync folder').waitFor()
+  await shot('13-sync-folder')
+  await inFolder(['week 3.pdf'])
+  assert.equal(await inSidebar('week 3').count(), 0)
+  await inSidebar('Sync folder').click()
+  await inSidebar('week 3').waitFor()
+  await inSidebar('Sync folder').waitFor({ state: 'detached' })
+  assert.equal(await inSidebar('week 2').count(), 0)
+  await inSidebar('week 3').click()
+  await page.locator('[data-page="0"] canvas').waitFor()
+
+  // A missing folder says so, and unlinking keeps the PDFs that are there.
+  await page.evaluate(async () => {
+    await (await navigator.storage.getDirectory()).removeEntry('semester', { recursive: true })
+    window.dispatchEvent(new Event('focus'))
+  })
+  await inSidebar('Folder not found').click()
+  await button('Unlink').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await inFolder(['week 4.pdf'])
+  await page.waitForTimeout(300)
+  assert.equal(await inSidebar('week 4').count(), 0)
+  await inSidebar('week 3').waitFor()
 
   // Browsers without file access explain themselves instead of showing a dead button.
   await page.addInitScript(() => delete window.showOpenFilePicker)

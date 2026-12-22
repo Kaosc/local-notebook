@@ -1,6 +1,8 @@
 import { ChevronDown, FileText, House, Pencil, Plus, Presentation, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import type { FolderState } from '../lib/folder-sync'
 import type { Library } from '../lib/store'
+import { FolderNotice } from './FolderNotice'
 import { IconButton } from './ui'
 
 export type Selection = { type: 'board' | 'file'; id: string }
@@ -19,6 +21,8 @@ type Props = {
   editGroup: (id: string) => void
   addFiles: (groupId: string) => void
   removeFile: (id: string) => void
+  folderStates: Record<string, FolderState>
+  allowFolder: (groupId: string) => void
 }
 
 export function Sidebar(p: Props) {
@@ -117,8 +121,16 @@ export function Sidebar(p: Props) {
                 <Plus size={18} />
               </IconButton>
             </div>
+            {group.folder && (
+              <FolderNotice
+                state={p.folderStates[group.id]}
+                folder={group.folder.name}
+                onAllow={() => p.allowFolder(group.id)}
+                onEdit={() => p.editGroup(group.id)}
+              />
+            )}
             {group.collapsed ? null : group.files.length === 0 ? (
-              <p className="pl-2 text-sm text-muted">Press + to add PDFs</p>
+              <p className="pl-2 text-sm text-muted">{group.folder ? 'No PDFs in the folder yet' : 'Press + to add PDFs'}</p>
             ) : (
               <ul>
                 {group.files.map((file) => (
