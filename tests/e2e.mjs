@@ -155,6 +155,34 @@ try {
   await button('Fit width').click()
   await until(async () => Math.abs((await width()) - before) < 20, 'fit width')
 
+  // The last zoom carries over to the next PDF and survives a reload, fits included.
+  const zoomed = () => page.getByRole('button', { name: /^\d+%$/ }).innerText()
+  const openPdf = async (name) => {
+    await inSidebar(name).click()
+    await page.getByRole('heading', { name: `${name}.pdf` }).waitFor()
+    const canvas = page.locator('[data-page="0"] canvas')
+    await button('Open file').or(canvas).first().waitFor()
+    if (await button('Open file').isVisible()) await button('Open file').click()
+    await canvas.waitFor()
+  }
+  for (let i = 0; i < 3; i++) await button('Zoom in').click()
+  const chosen = await zoomed()
+  const large = await width()
+  await openPdf('midterm')
+  assert.equal(await zoomed(), chosen)
+  assert.ok(Math.abs((await width()) - large) < 1, 'the other PDF opens with the same zoom')
+  const sides = await page.locator('[data-scroller]').evaluate((el) => el.scrollLeft * 2 - (el.scrollWidth - el.clientWidth))
+  assert.ok(Math.abs(sides) < 3, 'a wide page opens in the middle')
+  await reopen()
+  assert.equal(await zoomed(), chosen)
+  await button('Fit page').click()
+  const whole = parseInt(await zoomed()) // measured next to a scroll bar, so a little small
+  await openPdf('midterm (notes)')
+  assert.ok(Math.abs(parseInt(await zoomed()) - whole) <= 2, 'fit page carries over')
+  await button('Fit width').click()
+  await reopen()
+  assert.ok(Math.abs((await width()) - before) < 20, 'fit width carries over')
+
   // Shortcuts: 1 to 4 for the size, F for the next color, B for the pen.
   const pressed = (name) => page.locator(`[role=toolbar] [aria-label="${name}"][aria-pressed=true]`).waitFor()
   const pen = () => page.evaluate(() => JSON.parse(localStorage.getItem('pen')))

@@ -19,7 +19,7 @@ type Props = {
 export function Home({ library, select, addBoard, addFiles, notice }: Props) {
   return (
     <div className="sheet flex-1 overflow-y-auto bg-desk [scrollbar-gutter:stable]">
-      <div className="mx-auto max-w-5xl space-y-10 p-8">
+      <div className="mx-auto flex min-h-full max-w-5xl flex-col space-y-10 p-8">
         {notice}
         <section aria-labelledby="home-boards">
           <h2 id="home-boards" className="mb-3 text-lg font-bold">
@@ -67,6 +67,8 @@ export function Home({ library, select, addBoard, addFiles, notice }: Props) {
             ))}
           </div>
         </section>
+
+        <footer className="mt-auto text-center text-xs text-muted">Made with love by Kaosc and Claude</footer>
       </div>
     </div>
   )

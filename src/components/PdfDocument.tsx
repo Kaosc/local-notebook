@@ -6,6 +6,7 @@ import { openPdf, type OpenPdf } from '../lib/pdfjs'
 import { deleteDraft, getDraft, setDraft } from '../lib/store'
 import type { Stroke } from '../lib/strokes'
 import { useHistory } from '../lib/use-history'
+import { useSaved } from '../lib/use-saved'
 import type { Pen } from './DrawLayer'
 import { Header } from './Header'
 import { OpenFile, type DocumentProps } from './OpenFile'
@@ -59,6 +60,8 @@ export function PdfDocument(props: Props) {
 
 const CSS_PIXELS_PER_POINT = 96 / 72
 const PADDING = 24
+/** The zoom last chosen, which the next PDF opens with. */
+type ZoomChoice = 'width' | 'page' | number
 const clampZoom = (zoom: number) => Math.min(5, Math.max(0.2, zoom))
 
 function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper, onCopySaved, loaded }: Props & { loaded: Loaded }) {
@@ -67,6 +70,7 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
   const { value: strokes, commit } = history
   const [saved, setSaved] = useState<PageStrokes | null>(loaded.hasDraft ? null : loaded.strokes)
   const [zoom, setZoomState] = useState(1)
+  const [zoomChoice, setZoomChoice] = useSaved<ZoomChoice>('pdf-zoom', 'width')
   const [page, setPage] = useState(0)
   const [saving, setSaving] = useState<'closed' | 'open' | 'busy'>('closed')
   const [error, setError] = useState('')
@@ -94,10 +98,11 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
   const anchor = useRef<{ x: number; y: number; ratio: number } | null>(null)
   const zoomRef = useRef(zoom)
   const fitsWidth = useRef(true)
-  const setZoom = useCallback((next: number, at?: { x: number; y: number }) => {
+  const setZoom = useCallback((next: number, at?: { x: number; y: number }, choice?: ZoomChoice) => {
     const el = scroller.current!
     const value = clampZoom(next)
-    fitsWidth.current = false
+    fitsWidth.current = choice === 'width'
+    setZoomChoice(choice ?? value)
     anchor.current = {
       x: at?.x ?? el.clientWidth / 2,
       y: at?.y ?? el.clientHeight / 2,
@@ -105,11 +110,15 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
     }
     zoomRef.current = value
     setZoomState(value)
-  }, [])
+  }, [setZoomChoice])
   useLayoutEffect(() => {
     const el = scroller.current!
     const a = anchor.current
-    if (!a) return
+    if (!a) {
+      // Just opened: a page wider than the view starts in the middle.
+      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+      return
+    }
     el.scrollLeft = (el.scrollLeft + a.x) * a.ratio - a.x
     el.scrollTop = (el.scrollTop + a.y) * a.ratio - a.y
     anchor.current = null
@@ -128,22 +137,28 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
 
   const fitWidth = useCallback(() => {
     const widest = Math.max(...pages.map((p) => p.width))
-    setZoom((scroller.current!.clientWidth - PADDING * 2) / (widest * CSS_PIXELS_PER_POINT))
-    fitsWidth.current = true
+    setZoom((scroller.current!.clientWidth - PADDING * 2) / (widest * CSS_PIXELS_PER_POINT), undefined, 'width')
   }, [pages, setZoom])
-  const fitPage = useCallback(() => {
+  const fitPage = useCallback((index: number) => {
     const el = scroller.current!
-    const { width, height } = pages[page]
+    const { width, height } = pages[index]
     const fit = Math.min((el.clientWidth - PADDING * 2) / width, (el.clientHeight - PADDING * 2) / height)
-    setZoom(fit / CSS_PIXELS_PER_POINT)
-    requestAnimationFrame(() => goToPage(page))
-  }, [pages, page, setZoom, goToPage])
+    setZoom(fit / CSS_PIXELS_PER_POINT, undefined, 'page')
+  }, [pages, setZoom])
 
+  const opensWith = useRef(zoomChoice)
   useLayoutEffect(() => {
-    fitWidth()
+    if (opensWith.current === 'width') fitWidth()
+    else if (opensWith.current === 'page') fitPage(0)
+    else setZoom(opensWith.current)
     anchor.current = null
     scroller.current!.scrollTop = 0
-  }, [fitWidth])
+  }, [fitWidth, fitPage, setZoom])
+
+  const showWholePage = () => {
+    fitPage(page)
+    requestAnimationFrame(() => goToPage(page))
+  }
 
   // A page fitted to the width stays fitted when the window or sidebar is resized.
   useEffect(() => {
@@ -249,7 +264,7 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
           set: setZoom,
           fits: [
             { label: 'Fit width', icon: <MoveHorizontal size={19} />, run: fitWidth },
-            { label: 'Fit page', icon: <Scan size={19} />, run: fitPage },
+            { label: 'Fit page', icon: <Scan size={19} />, run: showWholePage },
           ],
         }}
       >
