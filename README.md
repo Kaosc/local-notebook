@@ -1,44 +1,81 @@
 # Local Notebook
 
-Keep your class PDFs and ebooks in groups, draw on the PDFs and save, all in the browser. No account and no server.
+A simple notebook for your classes that runs in the browser. Keep the PDFs and ebooks of each class together, draw and highlight on the PDFs, and sketch on whiteboards.
 
-- A home page with all whiteboards and groups. Refreshing reopens what you had open.
-- Groups in the sidebar, one per class, with groups inside groups if you like. Press + to link files from your PC. Drag a group to reorder it.
-- Star a file to keep it under Favorites, and drag to reorder those too.
-- Link a folder to a group (pencil on the group) and its PDFs and books appear by themselves. Subfolders that have any become groups inside it. The app looks each time you open it or come back to it. The browser may want one click first.
-- Pen, highlighter, rectangle and circle in any color, stroke eraser, undo and redo.
-- Zoom, fit width, fit page. Dark mode also darkens the PDF, but not the saved file. Each file has its own light and dark switch, for the ones that are dark already.
-- Save to the original file or to a copy. Drawings are standard PDF annotations, so other PDF apps show them and you can still erase them here later.
-- Read EPUB, MOBI and AZW3 books: contents, text size, and it reopens on the page you left. No drawing on books, and copy-protected ones do not open. Scripts in books are blocked, and books cannot load anything from the internet.
-- Whiteboards that save themselves.
+**[Open the app](https://kaosc.github.io/local-notebook/)** in Chrome or Edge on a computer. There is nothing to install and no account to make.
 
-Use Chrome or Edge. Firefox and Safari cannot save to files on your PC
-([File System Access API](https://developer.chrome.com/docs/capabilities/web-apis/file-system-access)).
+Your files stay on your PC. The app links to them where they are and never uploads them.
 
-Groups, whiteboards and unsaved drawings are stored in this browser (IndexedDB). They do not follow you to another PC, and clearing the site's data deletes them. The PDFs stay where they are on your disk.
+## What it opens
 
-## Run it
+| | Read | Draw and save |
+| --- | --- | --- |
+| PDF | Yes | Yes |
+| EPUB, MOBI, AZW3 | Yes | No |
 
-```
-npm install
-npm run dev
-```
+Copy-protected books, such as most Kindle purchases, do not open.
 
-## Test
+## Features
 
-```
-npm test
-npm run build && npm run test:e2e
-```
+### Classes and files
 
-The browser test needs Chrome installed.
+- Make a group for each class, and groups inside groups if you need them.
+- Press + on a group to add files from your PC.
+- Or link a folder to a group: its PDFs and books appear by themselves, and its subfolders become inner groups. New files show up when you come back to the app.
+- Star the files you use most to keep them under Favorites.
+- Drag groups and favorites into the order you like.
+- If a file was moved or deleted, the app tells you and lets you find it again or remove it.
 
-Books are laid out by [foliate-js](https://github.com/johnfactotum/foliate-js), copied into `src/vendor/foliate-js` with small changes listed there.
+### Drawing on PDFs
 
-## Host it
+- Pen in four sizes, highlighter, rectangle and circle, in any color.
+- Eraser, undo and redo.
+- Save to the original file or to a copy, your choice every time.
+- Your drawings also show in other PDF apps, and you can still erase them here later.
+- Zoom, fit to width or page, and jump to any page.
 
-`.github/workflows/deploy.yml` publishes to GitHub Pages on every push to `main`. Turn it on once under Settings, Pages, Source: GitHub Actions. `npm run build` also makes a plain static site in `dist` for any other host.
+### Reading books
+
+- Turn pages with the arrow keys, Space or the mouse wheel.
+- Jump to a chapter from the contents and change the text size.
+- Each book reopens where you stopped.
+
+### Whiteboards
+
+- As many as you want, with the same drawing tools.
+- They save themselves.
+
+### Light and dark
+
+- Switch the whole app between light and dark.
+- Each PDF and book also has its own switch, handy for files that are already dark. This changes only how a file looks here, never the file itself.
+
+### Picks up where you left off
+
+- Refresh or come back later, and the last thing you had open is there.
+- Hide or resize the sidebar when you want more room.
 
 ## Shortcuts
 
-B pen, 1 to 4 pen size, F next color, L highlighter, R rectangle, C circle (hold Shift for equal sides), E eraser, H move (or hold Space), Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+wheel zoom, arrow keys, Space or wheel turn the pages of a book, Alt+Up and Alt+Down move the focused group or favorite.
+| Key | What it does |
+| --- | --- |
+| B | Pen |
+| 1 to 4 | Pen size |
+| F | Next color |
+| L | Highlighter |
+| R | Rectangle |
+| C | Circle |
+| Shift while drawing | Perfect square or circle |
+| E | Eraser |
+| H, or hold Space | Move around |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+S | Save the PDF |
+| Ctrl+mouse wheel | Zoom |
+| Arrow keys, Space | Turn the pages of a book |
+| Alt+Up, Alt+Down | Move the selected group or favorite |
+
+## Good to know
+
+- Firefox and Safari do not work, because they cannot save to files on your PC.
+- Your groups, whiteboards and unsaved drawings are kept in this browser. They do not follow you to another PC, and clearing the site's data deletes them. The PDFs and books themselves stay on your disk.
+- After you reopen the browser, it may ask for permission to open your files again.
