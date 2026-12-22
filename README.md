@@ -1,6 +1,6 @@
 # Local Notebook
 
-A simple notebook for your classes that runs in the browser. Keep the PDFs and ebooks of each class together, draw and highlight on the PDFs, and sketch on whiteboards.
+A simple notebook for your documents that runs in the browser. Keep PDFs and ebooks together in groups, draw and highlight on the PDFs, and sketch on whiteboards.
 
 **[Open the app](https://kaosc.github.io/local-notebook/)** in Chrome or Edge on a computer. There is nothing to install and no account to make.
 
@@ -17,9 +17,9 @@ Copy-protected books, such as most Kindle purchases, do not open.
 
 ## Features
 
-### Classes and files
+### Groups and files
 
-- Make a group for each class, and groups inside groups if you need them.
+- Sort your files into groups for anything you like, with groups inside groups if you need them.
 - Press + on a group to add files from your PC.
 - Or link a folder to a group: its PDFs and books appear by themselves, and its subfolders become inner groups. New files show up when you come back to the app.
 - Star the files you use most to keep them under Favorites.

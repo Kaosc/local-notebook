@@ -1,7 +1,7 @@
 {
   "name": "local-notebook",
   "version": "0.1.0",
-  "description": "Keep class PDFs in groups, draw on them and save, all in the browser",
+  "description": "Keep PDFs and ebooks in groups, draw on the PDFs and save, all in the browser",
   "scripts": {
     "assets": "node scripts/copy-pdfjs-assets.mjs",
     "predev": "npm run assets",

@@ -55,7 +55,7 @@ export function Sidebar(p: Props) {
     editing === NEW_GROUP + (parent ?? '') ? (
       <NameInput
         initial=""
-        placeholder={parent ? 'Group name' : 'Class name'}
+        placeholder="Group name"
         onDone={(name) => {
           setEditing(null)
           if (name) p.addGroup(name, parent)

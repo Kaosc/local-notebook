@@ -55,7 +55,7 @@ try {
   }, pdf)
 
   await button('New group').click()
-  await page.getByPlaceholder('Class name').fill('Leadership and Motivation')
+  await page.getByPlaceholder('Group name').fill('Leadership and Motivation')
   await page.keyboard.press('Enter')
   await page.evaluate(() => (window.pick = ['midterm.pdf']))
   await inSidebar('Add files to Leadership and Motivation').click()
@@ -328,7 +328,7 @@ try {
     )
   await inFolder(['week 1.pdf', 'todo.txt'])
   await button('New group').click()
-  await page.getByPlaceholder('Class name').fill('Statistics')
+  await page.getByPlaceholder('Group name').fill('Statistics')
   await page.keyboard.press('Enter')
   await inSidebar('Edit Statistics').click()
   await button('Link a folder').click()

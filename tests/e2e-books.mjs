@@ -37,7 +37,7 @@ try {
   await putFile('locked.mobi', makeMobi('<p>secret</p>', 2))
   await putFile('broken.epub', Buffer.from('not a book'))
   await button('New group').click()
-  await page.getByPlaceholder('Class name').fill('Reading')
+  await page.getByPlaceholder('Group name').fill('Reading')
   await page.keyboard.press('Enter')
   await page.evaluate(() => (window.pick = ['leading.epub', 'old.mobi', 'broken.epub', 'locked.mobi']))
   await inSidebar('Add files to Reading').click()
