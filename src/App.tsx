@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Pen } from './components/DrawLayer'
 import { DEFAULT_GROUP_COLOR, GroupDialog, type GroupEdit } from './components/GroupDialog'
-import { Header } from './components/Header'
+import { Header, OpenSidebar } from './components/Header'
 import { PdfDocument } from './components/PdfDocument'
 import { Home } from './components/Home'
 import { ResizeHandle } from './components/ResizeHandle'
@@ -58,6 +58,7 @@ type Confirm = { title: string; text: string; action: string; run: () => void }
 export function App() {
   const { library, change } = useLibrary()
   const [selected, setSelected] = useSaved<Selection | null>('selected', null)
+  const [sidebarHidden, setSidebarHidden] = useSaved('sidebar-hidden', false)
   const [savedPen, setPenState] = useSaved<Partial<Pen>>('pen', {})
   const [sidebarWidth, setSidebarWidth] = useSaved('sidebar-width', SIDEBAR.initial)
   const spaceHeld = useSpaceHeld()
@@ -242,39 +243,46 @@ export function App() {
 
   return (
     <div className="flex h-full">
-      <Sidebar
-        width={sidebarWidth}
-        library={library}
-        selected={selected}
-        select={setSelected}
-        addBoard={addBoard}
-        renameBoard={(id, name) =>
-          change((l) => ({ ...l, boards: l.boards.map((b) => (b.id === id ? { ...b, name } : b)) }))
-        }
-        removeBoard={(id) =>
-          setConfirm({
-            title: 'Delete this whiteboard?',
-            text: 'Its drawings are deleted for good.',
-            action: 'Delete',
-            run: async () => {
-              await change((l) => ({ ...l, boards: l.boards.filter((b) => b.id !== id) }))
-              await deleteBoard(id)
-            },
-          })
-        }
-        addGroup={addGroup}
-        toggleGroup={(id) =>
-          change((l) => ({ ...l, groups: mapGroup(l.groups, id, (g) => ({ ...g, collapsed: !g.collapsed })) }))
-        }
-        editGroup={setEditedGroup}
-        addFiles={addFiles}
-        atHome={!file && !board}
-        removeFile={askRemoveFile}
-        folderStates={folderStates}
-        allowFolder={allowFolder}
-      />
-      <ResizeHandle width={sidebarWidth} {...SIDEBAR} onChange={setSidebarWidth} />
-      <main className="flex min-w-0 flex-1">{content}</main>
+      {!sidebarHidden && (
+        <>
+          <Sidebar
+            width={sidebarWidth}
+            library={library}
+            selected={selected}
+            select={setSelected}
+            addBoard={addBoard}
+            renameBoard={(id, name) =>
+              change((l) => ({ ...l, boards: l.boards.map((b) => (b.id === id ? { ...b, name } : b)) }))
+            }
+            removeBoard={(id) =>
+              setConfirm({
+                title: 'Delete this whiteboard?',
+                text: 'Its drawings are deleted for good.',
+                action: 'Delete',
+                run: async () => {
+                  await change((l) => ({ ...l, boards: l.boards.filter((b) => b.id !== id) }))
+                  await deleteBoard(id)
+                },
+              })
+            }
+            addGroup={addGroup}
+            toggleGroup={(id) =>
+              change((l) => ({ ...l, groups: mapGroup(l.groups, id, (g) => ({ ...g, collapsed: !g.collapsed })) }))
+            }
+            editGroup={setEditedGroup}
+            addFiles={addFiles}
+            atHome={!file && !board}
+            hide={() => setSidebarHidden(true)}
+            removeFile={askRemoveFile}
+            folderStates={folderStates}
+            allowFolder={allowFolder}
+          />
+          <ResizeHandle width={sidebarWidth} {...SIDEBAR} onChange={setSidebarWidth} />
+        </>
+      )}
+      <OpenSidebar value={sidebarHidden ? () => setSidebarHidden(false) : null}>
+        <main className="flex min-w-0 flex-1">{content}</main>
+      </OpenSidebar>
       {edited && (
         <GroupDialog
           group={edited}

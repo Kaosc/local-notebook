@@ -222,6 +222,18 @@ try {
   await page.getByRole('separator', { name: 'Sidebar width' }).dblclick()
   assert.equal(await sidebar(), 256)
 
+  // The sidebar hides, stays hidden after a reload, and comes back.
+  await button('Hide sidebar').click()
+  assert.equal(await page.getByRole('navigation').count(), 0)
+  await until(async () => (await overflow()) === 0 && (await width()) > 1000, 'the PDF uses the freed space')
+  await page.waitForTimeout(400)
+  await shot('14-hidden')
+  await page.reload()
+  await button('Show sidebar').click()
+  assert.equal(await sidebar(), 256)
+  assert.equal(await button('Show sidebar').count(), 0)
+  await shot('15-shown')
+
   // A group collapses, stays collapsed after a reload, and opens again.
   await page.locator('nav button[aria-expanded=true]').click()
   await inSidebar('midterm').waitFor({ state: 'detached' })

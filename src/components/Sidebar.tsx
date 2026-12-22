@@ -1,4 +1,4 @@
-import { ChevronDown, FileText, House, Pencil, Plus, Presentation, Trash2, X } from 'lucide-react'
+import { ChevronDown, FileText, House, PanelLeftClose, Pencil, Plus, Presentation, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { FolderState } from '../lib/folder-sync'
 import type { Library } from '../lib/store'
@@ -13,6 +13,7 @@ type Props = {
   selected: Selection | null
   select: (selection: Selection | null) => void
   atHome: boolean
+  hide: () => void
   addBoard: () => void
   renameBoard: (id: string, name: string) => void
   removeBoard: (id: string) => void
@@ -42,14 +43,19 @@ export function Sidebar(p: Props) {
   return (
     <nav aria-label="Library" style={{ width: p.width }} className="flex shrink-0 flex-col border-r border-line bg-sidebar">
       <div className="border-b border-line p-3">
-        <button
-          type="button"
-          aria-current={p.atHome || undefined}
-          onClick={() => p.select(null)}
-          className={`mb-2 flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm font-semibold ${p.atHome ? 'bg-line/80' : 'hover:bg-line/40'}`}
-        >
-          <House size={17} /> Home
-        </button>
+        <div className="mb-2 flex items-center gap-1">
+          <button
+            type="button"
+            aria-current={p.atHome || undefined}
+            onClick={() => p.select(null)}
+            className={`flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-3 text-sm font-semibold ${p.atHome ? 'bg-line/80' : 'hover:bg-line/40'}`}
+          >
+            <House size={17} /> Home
+          </button>
+          <IconButton label="Hide sidebar" onClick={p.hide}>
+            <PanelLeftClose size={19} />
+          </IconButton>
+        </div>
         <button
           type="button"
           onClick={p.addBoard}

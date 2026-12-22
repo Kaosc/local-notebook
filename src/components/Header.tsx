@@ -1,6 +1,9 @@
-import { Moon, Sun, ZoomIn, ZoomOut } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Moon, PanelLeftOpen, Sun, ZoomIn, ZoomOut } from 'lucide-react'
+import { createContext, useContext, type ReactNode } from 'react'
 import { IconButton } from './ui'
+
+/** Set while the sidebar is hidden, so every page's header can bring it back. */
+export const OpenSidebar = createContext<(() => void) | null>(null)
 
 type Props = {
   title: string
@@ -12,8 +15,14 @@ type Props = {
 }
 
 export function Header({ title, note, zoom, dark, toggleDark, children }: Props) {
+  const openSidebar = useContext(OpenSidebar)
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-4">
+      {openSidebar && (
+        <IconButton label="Show sidebar" className="mr-2 -ml-2" onClick={openSidebar}>
+          <PanelLeftOpen size={19} />
+        </IconButton>
+      )}
       <div className="mr-auto min-w-0 pr-3">
         <h1 className="truncate text-[15px] leading-5 font-bold">{title}</h1>
         {note && <div className="truncate text-[13px] text-muted">{note}</div>}
