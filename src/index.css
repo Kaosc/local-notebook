@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/figtree';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --desk: #dfe5ea;
+  --panel: #f8fafb;
+  --line: #c9d2da;
+  --text: #1c2733;
+  --muted: #566473;
+  --ink: #2446b8;
+  --on-ink: #ffffff;
+  --danger: #b92536;
+}
+.dark {
+  --desk: #161d29;
+  --panel: #212a39;
+  --line: #364257;
+  --text: #e6ebf2;
+  --muted: #a0adbf;
+  --ink: #9db4ff;
+  --on-ink: #14203f;
+  --danger: #ff98a2;
+}
+
+@theme inline {
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --color-desk: var(--desk);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-danger: var(--danger);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--desk);
+    color: var(--text);
+    overflow: hidden;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  dialog {
+    margin: auto;
+  }
+}
+
+/* Paper turns dark and dark ink turns light, while colors keep their hue. Saved files are not affected. */
+.dark .paper {
+  filter: invert(0.91) hue-rotate(180deg);
+}

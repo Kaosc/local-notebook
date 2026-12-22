@@ -1,0 +1,43 @@
+export const canLinkFiles = 'showOpenFilePicker' in window
+
+const PDF_TYPES = [{ description: 'PDF files', accept: { 'application/pdf': ['.pdf' as const] } }]
+
+const isCancel = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
+
+/** Returns an empty list when the user cancels. */
+export async function pickPdfs(multiple: boolean): Promise<FileSystemFileHandle[]> {
+  try {
+    return await window.showOpenFilePicker({ multiple, types: PDF_TYPES, excludeAcceptAllOption: true })
+  } catch (error) {
+    if (isCancel(error)) return []
+    throw error
+  }
+}
+
+/** Returns null when the user cancels. */
+export async function pickCopyTarget(original: FileSystemFileHandle, name: string) {
+  try {
+    return await window.showSaveFilePicker({ suggestedName: name, startIn: original, types: PDF_TYPES })
+  } catch (error) {
+    if (isCancel(error)) return null
+    throw error
+  }
+}
+
+/** Must run from a click or key press, or the browser refuses to ask. */
+export async function allow(handle: FileSystemFileHandle, mode: 'read' | 'readwrite') {
+  if ((await handle.queryPermission({ mode })) === 'granted') return true
+  return (await handle.requestPermission({ mode })) === 'granted'
+}
+
+export async function writeFile(handle: FileSystemFileHandle, bytes: Uint8Array) {
+  // The browser writes to a temporary file and swaps it in on close, so a failure keeps the old file.
+  const stream = await handle.createWritable()
+  try {
+    await stream.write(bytes as Uint8Array<ArrayBuffer>)
+    await stream.close()
+  } catch (error) {
+    await stream.abort().catch(() => {})
+    throw error
+  }
+}

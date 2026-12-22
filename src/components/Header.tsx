@@ -1,0 +1,50 @@
+import { Moon, Sun, ZoomIn, ZoomOut } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { IconButton } from './ui'
+
+type Props = {
+  title: string
+  note?: string
+  zoom?: { value: number; set: (zoom: number) => void; fits: { label: string; icon: ReactNode; run: () => void }[] }
+  dark: boolean
+  toggleDark: () => void
+  children?: ReactNode
+}
+
+export function Header({ title, note, zoom, dark, toggleDark, children }: Props) {
+  return (
+    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-4">
+      <div className="mr-auto min-w-0 pr-3">
+        <h1 className="truncate text-[15px] font-bold">{title}</h1>
+        {note && <p className="truncate text-xs text-muted">{note}</p>}
+      </div>
+      {zoom && (
+        <>
+          <IconButton label="Zoom out" onClick={() => zoom.set(zoom.value / 1.2)}>
+            <ZoomOut size={19} />
+          </IconButton>
+          <button
+            type="button"
+            title="Reset to 100%"
+            onClick={() => zoom.set(1)}
+            className="h-9 w-13 rounded-md text-sm tabular-nums hover:bg-line/60"
+          >
+            {Math.round(zoom.value * 100)}%
+          </button>
+          <IconButton label="Zoom in" onClick={() => zoom.set(zoom.value * 1.2)}>
+            <ZoomIn size={19} />
+          </IconButton>
+          {zoom.fits.map((fit) => (
+            <IconButton key={fit.label} label={fit.label} onClick={fit.run}>
+              {fit.icon}
+            </IconButton>
+          ))}
+        </>
+      )}
+      <IconButton label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleDark}>
+        {dark ? <Sun size={19} /> : <Moon size={19} />}
+      </IconButton>
+      {children}
+    </header>
+  )
+}
