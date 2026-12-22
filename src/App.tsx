@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { BookDocument } from './components/BookDocument'
 import type { Pen } from './components/DrawLayer'
 import { GroupDialog, type GroupEdit } from './components/GroupDialog'
 import { Header, OpenSidebar } from './components/Header'
@@ -8,7 +9,7 @@ import { ResizeHandle } from './components/ResizeHandle'
 import { Sidebar, type Selection } from './components/Sidebar'
 import { Button, Dialog } from './components/ui'
 import { Whiteboard } from './components/Whiteboard'
-import { canLinkFiles, isBrave, pickPdfs } from './lib/files'
+import { canLinkFiles, isBook, isBrave, pickFiles } from './lib/files'
 import { useFolderSync, withFilesLocked } from './lib/folder-sync'
 import { mapGroup, moveGroup, moveNextTo, removeFile, removeGroup, unlinkFolder, withInner } from './lib/groups'
 import {
@@ -23,21 +24,13 @@ import {
   type FileLink,
   type Group,
 } from './lib/store'
+import { useSaved } from './lib/use-saved'
 import { useSpaceHeld } from './lib/use-space-held'
 
 const DEFAULT_PEN: Pen = { tool: 'pen', color: '#2446b8', highlight: '#ffe100', size: 3 }
 const SIDEBAR = { min: 190, max: 480, initial: 256 }
 
-function useSaved<T>(key: string, initial: T) {
-  const [value, setValue] = useState<T>(() => {
-    const saved = localStorage.getItem(key)
-    return saved ? JSON.parse(saved) : initial
-  })
-  useEffect(() => localStorage.setItem(key, JSON.stringify(value)), [key, value])
-  return [value, setValue] as const
-}
-
-const HELP_TITLE = isBrave ? 'Turn on file access in Brave' : 'Open this site in Chrome or Edge to add PDFs'
+const HELP_TITLE = isBrave ? 'Turn on file access in Brave' : 'Open this site in Chrome or Edge to add files'
 const HELP_TEXT = isBrave
   ? 'Go to brave://flags/#file-system-access-api, choose Enabled and relaunch Brave. Then press + again.'
   : 'This browser does not let websites open and save files on your PC. Whiteboards work here, but groups and whiteboards you make here do not move to the other browser.'
@@ -146,7 +139,7 @@ export function App() {
   }
 
   const addFiles = async (id: string) =>
-    canLinkFiles ? linkFiles(id, await pickPdfs(true)) : setBrowserHelp(true)
+    canLinkFiles ? linkFiles(id, await pickFiles(true)) : setBrowserHelp(true)
 
   const editFile = (id: string, edit: Partial<FileLink>) =>
     change((l) => ({
@@ -155,7 +148,7 @@ export function App() {
     }))
 
   const reattach = async (id: string) => {
-    const [handle] = await pickPdfs(false)
+    const [handle] = await pickFiles(false)
     if (!handle) return false
     await setHandle(id, handle)
     await editFile(id, { name: handle.name })
@@ -166,7 +159,7 @@ export function App() {
     const nested = library.groups.some((g) => g.parent === id)
     setConfirm({
       title: nested ? 'Remove this group and the groups inside it?' : 'Remove this group?',
-      text: `${nested ? 'The' : 'Its'} PDFs stay on your PC. Drawings you have not saved to them are lost.`,
+      text: `${nested ? 'The' : 'Its'} files stay on your PC. Drawings you have not saved to them are lost.`,
       action: 'Remove',
       run: () =>
         withFilesLocked(async () => {
@@ -179,7 +172,7 @@ export function App() {
 
   const askRemoveFile = (id: string) =>
     setConfirm({
-      title: 'Remove this PDF from the group?',
+      title: 'Remove this file from the group?',
       text: 'The file stays on your PC. Drawings you have not saved to it are lost.',
       action: 'Remove',
       run: async () => {
@@ -196,15 +189,23 @@ export function App() {
 
   let content: ReactNode
   if (file) {
-    content = (
+    const props = {
+      file,
+      dark,
+      toggleDark,
+      paperDark: file.dark ?? dark,
+      togglePaper: () => editFile(file.id, { dark: !(file.dark ?? dark) }),
+      onReattach: () => reattach(file.id),
+      onRemove: () => askRemoveFile(file.id),
+    }
+    content = isBook(file.name) ? (
+      <BookDocument key={file.id} {...props} />
+    ) : (
       <PdfDocument
         key={file.id}
-        file={file}
-        {...shared}
-        paperDark={file.dark ?? dark}
-        togglePaper={() => editFile(file.id, { dark: !(file.dark ?? dark) })}
-        onReattach={() => reattach(file.id)}
-        onRemove={() => askRemoveFile(file.id)}
+        {...props}
+        pen={activePen}
+        setPen={setPen}
         onCopySaved={(handle) => linkFiles(group.id, [handle], file.dark)}
       />
     )

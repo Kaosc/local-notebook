@@ -1,11 +1,12 @@
-import { FileText, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { titleOf } from '../lib/files'
 import { childrenOf } from '../lib/groups'
 import { getBoard, type Board, type Group, type Library } from '../lib/store'
 import { boundsOf, type Stroke } from '../lib/strokes'
 import { Marks } from './DrawLayer'
 import type { Selection } from './Sidebar'
-import { IconButton } from './ui'
+import { FileIcon, IconButton } from './ui'
 
 type Props = {
   library: Library
@@ -53,10 +54,10 @@ export function Home({ library, select, addBoard, addFiles, notice }: Props) {
 
         <section aria-labelledby="home-groups">
           <h2 id="home-groups" className="mb-3 text-lg font-bold">
-            PDF groups
+            Groups
           </h2>
           {library.groups.length === 0 && (
-            <p className="text-muted">Create a group for a class in the sidebar, then add its PDFs with +.</p>
+            <p className="text-muted">Create a group for a class in the sidebar, then add its PDFs and books with +.</p>
           )}
           <div className="space-y-4">
             {childrenOf(library.groups).map((group) => (
@@ -79,7 +80,7 @@ function GroupSection({ group, groups, select, addFiles }: GroupSectionProps) {
     <section data-group aria-label={group.name}>
       <div className="flex items-center gap-2 rounded-md bg-title pl-3">
         <h3 className="mr-auto min-w-0 truncate font-bold">{group.name}</h3>
-        <IconButton label={`Add PDFs to ${group.name}`} onClick={() => addFiles(group.id)}>
+        <IconButton label={`Add files to ${group.name}`} onClick={() => addFiles(group.id)}>
           <Plus size={18} />
         </IconButton>
       </div>
@@ -100,14 +101,14 @@ function GroupSection({ group, groups, select, addFiles }: GroupSectionProps) {
                 onClick={() => select({ type: 'file', id: file.id })}
                 className="flex h-11 w-full items-center gap-2 rounded-md bg-line/40 px-3 text-left text-sm hover:bg-line/80"
               >
-                <FileText size={16} className="shrink-0 text-muted" />
-                <span className="truncate">{file.name.replace(/\.pdf$/i, '')}</span>
+                <FileIcon name={file.name} className="shrink-0 text-muted" />
+                <span className="truncate">{titleOf(file.name)}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        inner.length === 0 && <p className="mt-2 pl-3 text-sm text-muted">No PDFs yet</p>
+        inner.length === 0 && <p className="mt-2 pl-3 text-sm text-muted">No files yet</p>
       )}
     </section>
   )

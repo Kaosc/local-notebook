@@ -1,11 +1,12 @@
-import { ChevronDown, FileText, FolderPlus, House, PanelLeftClose, Pencil, Plus, Presentation, Star, Trash2, X } from 'lucide-react'
+import { ChevronDown, FolderPlus, House, PanelLeftClose, Pencil, Plus, Presentation, Star, Trash2, X } from 'lucide-react'
 import { useState, type HTMLAttributes, type ReactNode } from 'react'
 import type { FolderState } from '../lib/folder-sync'
+import { titleOf } from '../lib/files'
 import { childrenOf, favoriteFiles, withInner } from '../lib/groups'
 import type { Group, Library } from '../lib/store'
 import { useReorder } from '../lib/use-reorder'
 import { FolderNotice } from './FolderNotice'
-import { IconButton } from './ui'
+import { FileIcon, IconButton } from './ui'
 
 export type Selection = { type: 'board' | 'file'; id: string }
 
@@ -110,7 +111,7 @@ export function Sidebar(p: Props) {
               <FolderPlus size={15} />
             </SmallButton>
           </div>
-          <IconButton label={`Add PDFs to ${group.name}`} onClick={() => p.addFiles(group.id)}>
+          <IconButton label={`Add files to ${group.name}`} onClick={() => p.addFiles(group.id)}>
             <Plus size={18} />
           </IconButton>
         </div>
@@ -137,8 +138,8 @@ export function Sidebar(p: Props) {
                   return (
                     <Row
                       key={file.id}
-                      icon={<FileText size={16} />}
-                      name={withoutPdf(file.name)}
+                      icon={<FileIcon name={file.name} />}
+                      name={titleOf(file.name)}
                       active={p.selected?.id === file.id}
                       onClick={() => p.select({ type: 'file', id: file.id })}
                     >
@@ -159,7 +160,7 @@ export function Sidebar(p: Props) {
               !hasInner &&
               !naming && (
                 <p className="mt-1 pl-2 text-sm text-muted">
-                  {group.folder ? 'No PDFs in the folder yet' : 'Press + to add PDFs'}
+                  {group.folder ? 'Nothing in the folder yet' : 'Press + to add files'}
                 </p>
               )
             )}
@@ -224,14 +225,14 @@ export function Sidebar(p: Props) {
       <section aria-label="Favorites" className="border-b border-edge p-3">
         <h2 className="mb-1 px-2 text-[13px] font-semibold text-muted">Favorites</h2>
         {favorites.length === 0 ? (
-          <p className="px-2 text-sm text-muted">Star a PDF to keep it here</p>
+          <p className="px-2 text-sm text-muted">Star a file to keep it here</p>
         ) : (
           <ul className="max-h-48 overflow-y-auto">
             {favorites.map((file) => (
               <Row
                 key={file.id}
-                icon={<FileText size={16} />}
-                name={withoutPdf(file.name)}
+                icon={<FileIcon name={file.name} />}
+                name={titleOf(file.name)}
                 active={p.selected?.id === file.id}
                 onClick={() => p.select({ type: 'file', id: file.id })}
                 drag={{
@@ -268,7 +269,6 @@ export function Sidebar(p: Props) {
 
 const FAVORITES = 'favorites'
 const NEW_GROUP = 'new-group:'
-const withoutPdf = (name: string) => name.replace(/\.pdf$/i, '')
 
 type RowProps = { icon: ReactNode; name: string; active: boolean; onClick: () => void; children: ReactNode; drag?: HTMLAttributes<HTMLLIElement> }
 

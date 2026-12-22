@@ -2,14 +2,30 @@ export const canLinkFiles = 'showOpenFilePicker' in window
 /** Brave has the file API but ships with it switched off. */
 export const isBrave = 'brave' in navigator
 
+const FILE_TYPES = [
+  {
+    description: 'PDFs and books',
+    accept: {
+      'application/pdf': ['.pdf' as const],
+      'application/epub+zip': ['.epub' as const],
+      'application/x-mobipocket-ebook': ['.mobi' as const],
+      'application/vnd.amazon.ebook': ['.azw' as const, '.azw3' as const],
+    },
+  },
+]
+const EXTENSION = /\.(pdf|epub|mobi|azw3?)$/i
+export const canOpen = (name: string) => EXTENSION.test(name)
+export const isBook = (name: string) => canOpen(name) && !/\.pdf$/i.test(name)
+export const titleOf = (name: string) => name.replace(EXTENSION, '')
+
 const PDF_TYPES = [{ description: 'PDF files', accept: { 'application/pdf': ['.pdf' as const] } }]
 
 const isCancel = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
 /** Returns an empty list when the user cancels. */
-export async function pickPdfs(multiple: boolean): Promise<FileSystemFileHandle[]> {
+export async function pickFiles(multiple: boolean): Promise<FileSystemFileHandle[]> {
   try {
-    return await window.showOpenFilePicker({ multiple, types: PDF_TYPES, excludeAcceptAllOption: true })
+    return await window.showOpenFilePicker({ multiple, types: FILE_TYPES, excludeAcceptAllOption: true })
   } catch (error) {
     if (isCancel(error)) return []
     throw error

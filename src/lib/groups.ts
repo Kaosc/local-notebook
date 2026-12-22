@@ -26,19 +26,19 @@ export function moveGroup(groups: Group[], id: string, targetId: string, after: 
   return group && target && group.parent === target.parent ? moveNextTo(groups, group, target, after) : groups
 }
 
-/** The starred PDFs that still exist, in the user's order. */
+/** The starred files that still exist, in the user's order. */
 export function favoriteFiles({ groups, favorites }: Library): FileLink[] {
   const files = new Map(groups.flatMap((g) => g.files).map((f) => [f.id, f]))
   return favorites.flatMap((id) => files.get(id) ?? [])
 }
 
-/** How a linked folder's `ignored` list names a subfolder, so it cannot be mistaken for a PDF. */
+/** How a linked folder's `ignored` list names a subfolder, so it cannot be mistaken for a file. */
 export const folderKey = (name: string) => `${name}/`
 
 const ignore = (group: Group, name: string): Group =>
   group.folder ? { ...group, folder: { ...group.folder, ignored: [...group.folder.ignored, name] } } : group
 
-/** A PDF removed by hand must not come back with the next look into the linked folder. */
+/** A file removed by hand must not come back with the next look into the linked folder. */
 export function removeFile(library: Library, id: string): Library {
   return {
     ...library,
@@ -52,7 +52,7 @@ export function removeFile(library: Library, id: string): Library {
   }
 }
 
-/** Removes a group with everything inside it. One that came from a subfolder stays away, like a PDF does. */
+/** Removes a group with everything inside it. One that came from a subfolder stays away, like a file does. */
 export function removeGroup(library: Library, id: string): Library {
   const removed = withInner(library.groups, id)
   if (!removed.length) return library
@@ -66,7 +66,7 @@ export function removeGroup(library: Library, id: string): Library {
   return { ...library, groups, favorites: library.favorites.filter((f) => !files.has(f)) }
 }
 
-/** Cuts the tie to a folder. The PDFs and inner groups it brought stay as ordinary ones. */
+/** Cuts the tie to a folder. The files and inner groups it brought stay as ordinary ones. */
 export function unlinkFolder(groups: Group[], id: string): Group[] {
   const cut = new Set([id])
   const visit = (parent: string) => {

@@ -49,7 +49,7 @@ export function GroupDialog({ group, onSave, onRemove, onClose }: Props) {
               Linked folder
             </h3>
             <p className="mt-0.5 text-sm text-muted">
-              PDFs in this folder on your PC show up here by themselves. Subfolders with PDFs become groups inside this one.
+              PDFs and books in this folder on your PC show up here by themselves. Subfolders that have any become groups inside this one.
             </p>
             <div className="mt-2 flex items-center gap-2">
               {folderName ? (

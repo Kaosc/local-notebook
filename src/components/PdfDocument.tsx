@@ -3,27 +3,23 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { allow, pickCopyTarget, writeFile } from '../lib/files'
 import { extractStrokes, transformStroke, writeStrokes, type PageStrokes } from '../lib/pdf-ink'
 import { openPdf, type OpenPdf } from '../lib/pdfjs'
-import { deleteDraft, getDraft, getHandle, setDraft, type FileLink } from '../lib/store'
+import { deleteDraft, getDraft, setDraft } from '../lib/store'
 import type { Stroke } from '../lib/strokes'
 import { useHistory } from '../lib/use-history'
 import type { Pen } from './DrawLayer'
 import { Header } from './Header'
+import { OpenFile, type DocumentProps } from './OpenFile'
 import { PageNumber } from './PageNumber'
 import { PdfPage } from './PdfPage'
 import { Toolbar } from './Toolbar'
 import { Button, Dialog } from './ui'
 
-type Shared = {
-  file: FileLink
+type Drawing = {
   pen: Pen
   setPen: (change: Partial<Pen>) => void
-  dark: boolean
-  toggleDark: () => void
-  /** Whether this PDF is shown dark, whatever the app is. */
-  paperDark: boolean
-  togglePaper: () => void
   onCopySaved: (handle: FileSystemFileHandle) => Promise<void>
 }
+type Props = DocumentProps & Drawing
 
 type Loaded = {
   handle: FileSystemFileHandle
@@ -33,123 +29,31 @@ type Loaded = {
   lastModified: number
 }
 
-type Problem = 'permission' | 'missing' | 'unreadable'
-
-async function load(id: string, ask: boolean): Promise<Loaded | Problem> {
-  const handle = await getHandle(id)
-  if (!handle) return 'missing'
-  let file: File
-  let bytes: Uint8Array
-  try {
-    const allowed = ask ? await allow(handle, 'read') : (await handle.queryPermission({ mode: 'read' })) === 'granted'
-    if (!allowed) return 'permission'
-    file = await handle.getFile()
-    bytes = new Uint8Array(await file.arrayBuffer())
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'SecurityError') return 'permission'
-    return 'missing'
+async function load(id: string, file: File, handle: FileSystemFileHandle): Promise<Loaded> {
+  const own = await extractStrokes(new Uint8Array(await file.arrayBuffer()))
+  const pdf = await openPdf(own.bytes)
+  const strokes: PageStrokes = {}
+  for (const [page, list] of Object.entries(own.strokes)) {
+    strokes[+page] = list.map((s) => transformStroke(s, pdf.pages[+page].matrix))
   }
-  try {
-    const own = await extractStrokes(bytes)
-    const pdf = await openPdf(own.bytes)
-    const strokes: PageStrokes = {}
-    for (const [page, list] of Object.entries(own.strokes)) {
-      strokes[+page] = list.map((s) => transformStroke(s, pdf.pages[+page].matrix))
+  const draft = await getDraft(id)
+  if (draft && draft.lastModified !== file.lastModified) {
+    // The file changed elsewhere since the draft was made, so keep the drawings from both.
+    for (const [page, list] of Object.entries(draft.strokes)) {
+      const ids = new Set(list.map((s) => s.id))
+      draft.strokes[+page] = [...(strokes[+page] ?? []).filter((s) => !ids.has(s.id)), ...list]
     }
-    const draft = await getDraft(id)
-    if (draft && draft.lastModified !== file.lastModified) {
-      // The file changed elsewhere since the draft was made, so keep the drawings from both.
-      for (const [page, list] of Object.entries(draft.strokes)) {
-        const ids = new Set(list.map((s) => s.id))
-        draft.strokes[+page] = [...(strokes[+page] ?? []).filter((s) => !ids.has(s.id)), ...list]
-      }
-      draft.strokes = { ...strokes, ...draft.strokes }
-    }
-    return {
-      handle,
-      pdf,
-      strokes: draft?.strokes ?? strokes,
-      hasDraft: !!draft,
-      lastModified: file.lastModified,
-    }
-  } catch (error) {
-    console.error(error)
-    return 'unreadable'
+    draft.strokes = { ...strokes, ...draft.strokes }
   }
+  return { handle, pdf, strokes: draft?.strokes ?? strokes, hasDraft: !!draft, lastModified: file.lastModified }
 }
+const close = (loaded: Loaded) => loaded.pdf.close()
 
-const PROBLEMS: Record<Problem, { title: string; text: string }> = {
-  permission: {
-    title: 'Allow access to this file',
-    text: 'The browser asks again after a restart. Your file and drawings are safe.',
-  },
-  missing: {
-    title: 'File not found',
-    text: 'It was moved, renamed or deleted. Reattach it from its new place, or remove it from the group.',
-  },
-  unreadable: {
-    title: 'This PDF cannot be opened',
-    text: 'It may be damaged or need a password to open.',
-  },
-}
-
-type Props = Shared & { onReattach: () => Promise<boolean>; onRemove: () => void }
-
-export function PdfDocument({ onReattach, onRemove, ...shared }: Props) {
-  const { file, dark, toggleDark } = shared
-  const [result, setResult] = useState<Loaded | Problem | null>(null)
-  // Clicking a file counts as the go-ahead the browser needs before it can ask for access.
-  const [attempt, setAttempt] = useState({ n: 0, ask: navigator.userActivation?.isActive ?? false })
-
-  useEffect(() => {
-    let current = true
-    let opened: Loaded | undefined
-    setResult(null)
-    load(file.id, attempt.ask).then((r) => {
-      if (typeof r === 'object') opened = r
-      if (current) setResult(r)
-      else opened?.pdf.close()
-    })
-    return () => {
-      current = false
-      opened?.pdf.close()
-    }
-  }, [file.id, attempt])
-
-  const retry = () => setAttempt((a) => ({ n: a.n + 1, ask: true }))
-
-  if (result && typeof result === 'object') return <PdfEditor {...shared} loaded={result} />
-
+export function PdfDocument(props: Props) {
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <Header title={file.name} dark={dark} toggleDark={toggleDark} />
-      <div className="sheet grid flex-1 place-items-center bg-desk p-6">
-        {result ? (
-          <div className="max-w-sm text-center">
-            <h2 className="text-lg font-bold">{PROBLEMS[result].title}</h2>
-            <p className="mt-1 mb-5 text-muted">{PROBLEMS[result].text}</p>
-            <div className="flex justify-center gap-2">
-              {result === 'permission' ? (
-                <Button look="main" onClick={retry}>
-                  Open file
-                </Button>
-              ) : (
-                <>
-                  <Button look="main" onClick={async () => (await onReattach()) && retry()}>
-                    Reattach
-                  </Button>
-                  <Button look="danger" onClick={onRemove}>
-                    Remove from group
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-        ) : (
-          <p className="text-muted">Opening {file.name}</p>
-        )}
-      </div>
-    </section>
+    <OpenFile {...props} load={load} close={close}>
+      {(loaded) => <PdfEditor {...props} loaded={loaded} />}
+    </OpenFile>
   )
 }
 
@@ -157,7 +61,7 @@ const CSS_PIXELS_PER_POINT = 96 / 72
 const PADDING = 24
 const clampZoom = (zoom: number) => Math.min(5, Math.max(0.2, zoom))
 
-function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper, onCopySaved, loaded }: Shared & { loaded: Loaded }) {
+function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper, onCopySaved, loaded }: Props & { loaded: Loaded }) {
   const { pages } = loaded.pdf
   const history = useHistory<PageStrokes>(loaded.strokes)
   const { value: strokes, commit } = history

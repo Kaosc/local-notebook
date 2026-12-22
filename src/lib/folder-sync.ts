@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { canOpen } from './files'
 import { childrenOf, folderKey } from './groups'
 import {
   deleteFileData,
@@ -17,30 +18,30 @@ import {
 /** 'permission': the browser wants a click first. 'missing': the folder was moved or deleted. */
 export type FolderState = 'ok' | 'permission' | 'missing'
 
-/** One change to the file links at a time, across tabs too, so no PDF is added twice. */
+/** One change to the file links at a time, across tabs too, so no file is added twice. */
 export const withFilesLocked = <T>(work: () => Promise<T>): Promise<T> =>
   navigator.locks.request('local-notebook-files', work) as Promise<T>
 
-/** What a folder holds. A subfolder is null when it cannot be read, and left out when there is no PDF anywhere in it. */
-type Tree = { pdfs: FileSystemFileHandle[]; folders: Map<string, Tree | null> }
+/** What a folder holds. A subfolder is null when it cannot be read, and left out when there is no PDF or book anywhere in it. */
+type Tree = { files: FileSystemFileHandle[]; folders: Map<string, Tree | null> }
 
-const EMPTY_TREE: Tree = { pdfs: [], folders: new Map() }
-const hasPdf = (tree: Tree) => tree.pdfs.length > 0 || [...tree.folders.values()].some((t) => t !== null)
+const EMPTY_TREE: Tree = { files: [], folders: new Map() }
+const hasFiles = (tree: Tree) => tree.files.length > 0 || [...tree.folders.values()].some((t) => t !== null)
 const byName = (a: FileSystemHandle, b: FileSystemHandle) =>
   a.name.localeCompare(b.name, undefined, { numeric: true })
 
 async function scan(folder: FileSystemDirectoryHandle): Promise<Tree> {
-  const pdfs: FileSystemFileHandle[] = []
+  const files: FileSystemFileHandle[] = []
   const inner: FileSystemDirectoryHandle[] = []
   for await (const entry of folder.values()) {
     if (entry.name.startsWith('.')) continue
     if (entry.kind === 'directory') inner.push(entry)
-    else if (/\.pdf$/i.test(entry.name)) pdfs.push(entry)
+    else if (canOpen(entry.name)) files.push(entry)
   }
   inner.sort(byName)
   const trees = await Promise.all(inner.map((f) => scan(f).catch(() => null)))
-  const folders = new Map(inner.map((f, i) => [f.name, trees[i]] as const).filter(([, t]) => !t || hasPdf(t)))
-  return { pdfs: pdfs.sort(byName), folders }
+  const folders = new Map(inner.map((f, i) => [f.name, trees[i]] as const).filter(([, t]) => !t || hasFiles(t)))
+  return { files: files.sort(byName), folders }
 }
 
 /** Everything one look into a folder changes, collected first and applied to the library in one go. */
@@ -58,16 +59,16 @@ type Plan = {
 async function planGroup(plan: Plan, groups: Group[], group: Group, folder: FolderLink, tree: Tree, openId?: string) {
   const added: FileLink[] = []
   const found = new Set<string>()
-  for (const pdf of tree.pdfs) {
+  for (const handle of tree.files) {
     let known: string | undefined
-    for (const file of group.files.filter((f) => f.name === pdf.name)) {
-      if (await (await getHandle(file.id))?.isSameEntry(pdf)) known = file.id
+    for (const file of group.files.filter((f) => f.name === handle.name)) {
+      if (await (await getHandle(file.id))?.isSameEntry(handle)) known = file.id
     }
     if (known) found.add(known)
-    else if (!folder.ignored.includes(pdf.name)) {
+    else if (!folder.ignored.includes(handle.name)) {
       const id = crypto.randomUUID()
-      await setHandle(id, pdf)
-      added.push({ id, name: pdf.name, fromFolder: true })
+      await setHandle(id, handle)
+      added.push({ id, name: handle.name, fromFolder: true })
     }
   }
   if (added.length) plan.addedFiles.set(group.id, added)
@@ -75,7 +76,7 @@ async function planGroup(plan: Plan, groups: Group[], group: Group, folder: Fold
     if (found.has(file.id)) {
       if (!file.fromFolder) plan.foundFiles.add(file.id)
     } else if (file.fromFolder && file.id !== openId && !(await getDraft(file.id))) {
-      // PDFs taken out of the folder leave the group, except an open one or one with unsaved drawings.
+      // Files taken out of the folder leave the group, except an open one or one with unsaved drawings.
       plan.goneFiles.add(file.id)
     }
   }
@@ -88,7 +89,7 @@ async function planGroup(plan: Plan, groups: Group[], group: Group, folder: Fold
     if (child) present.add(child.id)
     if (!subtree || folder.ignored.includes(folderKey(name))) continue
     if (!child) {
-      if (!hasPdf(subtree)) continue
+      if (!hasFiles(subtree)) continue
       child = {
         id: crypto.randomUUID(),
         name,

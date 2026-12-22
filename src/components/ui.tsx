@@ -1,4 +1,6 @@
+import { BookOpen, FileText } from 'lucide-react'
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { isBook } from '../lib/files'
 
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean }
 
@@ -50,7 +52,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         onClose()
       }}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="w-[min(26rem,calc(100vw-2rem))] rounded-xl bg-panel text-text shadow-2xl backdrop:bg-black/40"
+      className="w-[min(26rem,calc(100vw-2rem))] rounded-xl border border-line bg-panel text-text shadow-2xl backdrop:bg-black/70"
     >
       <div className="p-5">
         <h2 className="mb-3 text-lg font-bold">{title}</h2>
@@ -58,4 +60,9 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       </div>
     </dialog>
   )
+}
+
+export function FileIcon({ name, className }: { name: string; className?: string }) {
+  const Icon = isBook(name) ? BookOpen : FileText
+  return <Icon size={16} className={className} />
 }

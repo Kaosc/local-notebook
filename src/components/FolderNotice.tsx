@@ -13,7 +13,7 @@ export function FolderNotice({ state, folder, onAllow, onEdit }: Props) {
       type="button"
       title={
         blocked
-          ? `The browser needs your permission to look for new PDFs in "${folder}"`
+          ? `The browser needs your permission to look for new files in "${folder}"`
           : `"${folder}" was moved or deleted. Link it again.`
       }
       onClick={blocked ? onAllow : onEdit}

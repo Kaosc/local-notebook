@@ -10,8 +10,8 @@ type Props = {
   note?: ReactNode
   /** Shown left of the zoom buttons. */
   pages?: ReactNode
-  zoom?: { value: number; set: (zoom: number) => void; fits: { label: string; icon: ReactNode; run: () => void }[] }
-  /** For a PDF, which can be light or dark on its own. */
+  zoom?: { value: number; set: (zoom: number) => void; labels?: [smaller: string, larger: string]; fits: { label: string; icon: ReactNode; run: () => void }[] }
+  /** For a document, which can be light or dark on its own. */
   paper?: { dark: boolean; toggle: () => void }
   dark: boolean
   toggleDark: () => void
@@ -34,7 +34,7 @@ export function Header({ title, note, pages, zoom, paper, dark, toggleDark, chil
       {pages && <div className="mr-5 shrink-0">{pages}</div>}
       {zoom && (
         <>
-          <IconButton label="Zoom out" onClick={() => zoom.set(zoom.value / 1.2)}>
+          <IconButton label={zoom.labels?.[0] ?? 'Zoom out'} onClick={() => zoom.set(zoom.value / 1.2)}>
             <ZoomOut size={19} />
           </IconButton>
           <button
@@ -45,7 +45,7 @@ export function Header({ title, note, pages, zoom, paper, dark, toggleDark, chil
           >
             {Math.round(zoom.value * 100)}%
           </button>
-          <IconButton label="Zoom in" onClick={() => zoom.set(zoom.value * 1.2)}>
+          <IconButton label={zoom.labels?.[1] ?? 'Zoom in'} onClick={() => zoom.set(zoom.value * 1.2)}>
             <ZoomIn size={19} />
           </IconButton>
           {zoom.fits.map((fit) => (
@@ -56,7 +56,7 @@ export function Header({ title, note, pages, zoom, paper, dark, toggleDark, chil
         </>
       )}
       {paper && (
-        <IconButton label={paper.dark ? 'Show this PDF in light mode' : 'Show this PDF in dark mode'} onClick={paper.toggle}>
+        <IconButton label={paper.dark ? 'Show this document in light mode' : 'Show this document in dark mode'} onClick={paper.toggle}>
           <Contrast size={19} className={paper.dark ? 'rotate-180' : ''} />
         </IconButton>
       )}

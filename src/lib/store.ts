@@ -1,15 +1,15 @@
-/** Everything the app remembers lives in this browser's IndexedDB. PDFs stay where they are on disk. */
+/** Everything the app remembers lives in this browser's IndexedDB. Files stay where they are on disk. */
 import { del, get, set, update } from 'idb-keyval'
 import { useCallback, useEffect, useState } from 'react'
 import type { PageStrokes } from './pdf-ink'
 import type { Stroke } from './strokes'
 
 /**
- * `fromFolder` marks a PDF that comes and goes with the group's linked folder.
- * `dark` is how the user wants to see this PDF. Until they choose, it follows the app.
+ * `fromFolder` marks a file that comes and goes with the group's linked folder.
+ * `dark` is how the user wants to see this file. Until they choose, it follows the app.
  */
 export type FileLink = { id: string; name: string; fromFolder?: boolean; dark?: boolean }
-/** `ignored` holds names of PDFs and subfolders the user removed from the group but not from the folder. */
+/** `ignored` holds names of files and subfolders the user removed from the group but not from the folder. */
 export type FolderLink = { name: string; ignored: string[] }
 export type Group = {
   id: string
@@ -23,7 +23,7 @@ export type Group = {
   fromFolder?: boolean
 }
 export type Board = { id: string; name: string }
-/** `favorites` holds the ids of starred PDFs in the user's order. */
+/** `favorites` holds the ids of starred files in the user's order. */
 export type Library = { groups: Group[]; boards: Board[]; favorites: string[] }
 export type ChangeLibrary = (edit: (library: Library) => Library) => Promise<void>
 
@@ -67,7 +67,12 @@ export const getDraft = (id: string) => get<Draft>(`draft:${id}`)
 export const setDraft = (id: string, draft: Draft) => set(`draft:${id}`, draft)
 export const deleteDraft = (id: string) => del(`draft:${id}`)
 
-export const deleteFileData = (id: string) => Promise.all([del(`handle:${id}`), del(`draft:${id}`)])
+/** Where the user stopped reading a book, as an EPUB CFI. */
+export const getPlace = (id: string) => get<string>(`place:${id}`)
+export const setPlace = (id: string, place: string) => set(`place:${id}`, place)
+
+export const deleteFileData = (id: string) =>
+  Promise.all([del(`handle:${id}`), del(`draft:${id}`), del(`place:${id}`)])
 
 export const getBoard = async (id: string) => (await get<Stroke[]>(`board:${id}`)) ?? []
 export const setBoard = (id: string, strokes: Stroke[]) => set(`board:${id}`, strokes)
