@@ -40,6 +40,11 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 const shot = (name) => page.screenshot({ path: `test-output/${name}.png` })
 const button = (name, exact = true) => page.getByRole('button', { name, exact })
 const inSidebar = (name) => page.getByRole('navigation').getByRole('button', { name, exact: true })
+/** The small buttons in a row only exist while the pointer is on it. */
+const rowButton = async (row, name) => {
+  await page.getByRole('navigation').getByRole('listitem').filter({ has: page.getByRole('button', { name: row, exact: true }) }).last().hover()
+  await inSidebar(name).last().click()
+}
 const paths = () => page.locator('[data-testid=draw-layer] path').count()
 const annotations = async (name) => {
   const bytes = await page.evaluate(async (n) => {
@@ -106,7 +111,7 @@ try {
   assert.ok(await button('Next page').isDisabled())
   await button('Previous page').click()
   assert.equal(await number.inputValue(), '2')
-  await until(async () => Math.abs((await topOf(2)) - 80) < 2, 'the arrow goes to page 2')
+  await until(async () => Math.abs((await topOf(2)) - 93) < 2, 'the arrow goes to page 2')
   await button('Next page').click()
   assert.equal(await number.inputValue(), '3')
   await number.fill('1')
@@ -149,6 +154,20 @@ try {
   await page.waitForTimeout(300)
   await shot('3-dark')
 
+  // The PDF switches on its own, and remembers it. The app stays dark.
+  const inverted = () => page.locator('[data-page="0"] .paper').first().evaluate((el) => getComputedStyle(el).filter !== 'none')
+  const appDark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
+  assert.equal(await inverted(), true)
+  await button('Show this PDF in light mode').click()
+  await until(async () => !(await inverted()), 'the PDF is light')
+  assert.equal(await appDark(), true)
+  await page.waitForTimeout(200)
+  await shot('3-light-pdf-dark-app')
+  await reopen()
+  assert.equal(await inverted(), false)
+  await button('Show this PDF in dark mode').click()
+  await until(inverted, 'the PDF is dark again')
+
   // A copy leaves the original alone and joins the group.
   await button('Blue').click()
   await drag([[500, 600], [700, 620]])
@@ -169,6 +188,30 @@ try {
   await until(async () => (await page.locator('[data-page="0"]').boundingBox()).height < 744, 'fit page')
   await button('Fit width').click()
   await until(async () => Math.abs((await width()) - before) < 20, 'fit width')
+
+  // Shortcuts: 1 to 4 for the size, F for the next color, B for the pen.
+  const pressed = (name) => page.locator(`[role=toolbar] [aria-label="${name}"][aria-pressed=true]`).waitFor()
+  const pen = () => page.evaluate(() => JSON.parse(localStorage.getItem('pen')))
+  await page.keyboard.press('e')
+  await page.keyboard.press('1')
+  await pressed('Extra thin (1)')
+  await pressed('Pen (B)')
+  await page.keyboard.press('4')
+  await pressed('Thick (4)')
+  await page.keyboard.press('2')
+  await pressed('Thin (2)')
+  const colors = []
+  for (let i = 0; i < 5; i++) {
+    colors.push((await pen()).color)
+    await page.keyboard.press('f')
+    await page.waitForTimeout(50)
+  }
+  assert.equal(new Set(colors).size, 5)
+  assert.equal((await pen()).color, colors[0], 'F comes back around')
+  await page.keyboard.press('h')
+  await page.keyboard.press('b')
+  await pressed('Pen (B)')
+  await page.keyboard.press('3')
 
   // Shapes and the highlighter draw, save and erase like the pen.
   await number.fill('2')
@@ -208,15 +251,17 @@ try {
 
   // The sidebar resizes between its limits and remembers its width.
   const sidebar = async () => Math.round((await page.getByRole('navigation').boundingBox()).width)
-  await drag([[256, 600], [340, 600]])
+  await drag([[265, 600], [349, 600]])
   assert.equal(await sidebar(), 340)
   const overflow = () => page.locator('[data-scroller]').evaluate((el) => el.scrollWidth - el.clientWidth)
   await until(async () => (await overflow()) === 0, 'the PDF refits next to a wider sidebar')
   await page.mouse.move(700, 600)
   await shot('7-resized')
-  await drag([[340, 600], [900, 600]])
+  await drag([[349, 600], [900, 600]])
   assert.equal(await sidebar(), 480)
-  await drag([[480, 600], [20, 600]])
+  await page.mouse.move(489, 600)
+  await shot('7-hover-edge')
+  await drag([[489, 600], [20, 600]])
   assert.equal(await sidebar(), 190)
   assert.equal(await page.evaluate(() => localStorage.getItem('sidebar-width')), '190')
   await page.getByRole('separator', { name: 'Sidebar width' }).dblclick()
@@ -242,18 +287,6 @@ try {
   await page.locator('nav button[aria-expanded=false]').click()
   await inSidebar('midterm').waitFor()
 
-  // The group's marker color comes from a palette with white and black.
-  const marker = () => page.locator('[data-marker]').evaluate((el) => getComputedStyle(el).backgroundColor)
-  for (const [name, rgb] of [['Black', 'rgb(0, 0, 0)'], ['White', 'rgb(255, 255, 255)']]) {
-    await button('Edit Leadership and Motivation').click()
-    await page.locator('label', { has: page.getByRole('radio', { name }) }).click()
-    await shot(`9-palette-${name}`)
-    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-    await until(async () => (await marker()) === rgb, `${name} marker`)
-    await page.mouse.move(700, 600)
-    await shot(`9-marker-${name}`)
-  }
-
   // A missing file can be reattached or removed.
   await page.evaluate(async () => {
     await (await navigator.storage.getDirectory()).removeEntry('midterm.pdf')
@@ -265,7 +298,7 @@ try {
   await button('Reattach').click()
   await page.getByRole('heading', { name: 'other.pdf' }).waitFor()
   await page.locator('[data-page="0"] canvas').waitFor()
-  await button('Remove other.pdf from group').click()
+  await rowButton('other', 'Remove other.pdf from group')
   await button('Remove').click()
   await inSidebar('other').waitFor({ state: 'detached' })
 
@@ -273,12 +306,12 @@ try {
   await inSidebar('New whiteboard').click()
   await page.getByRole('heading', { name: 'Whiteboard 1' }).waitFor()
   await page.getByTestId('draw-layer').waitFor()
-  await button('Pen (P)').click()
+  await button('Pen (B)').click()
   await drag([[400, 300], [500, 200], [600, 350], [750, 250]])
 
   // Holding Space moves the board, even right after clicking a tool, and letting go returns to the pen.
   const view = () => page.getByTestId('draw-layer').getAttribute('viewBox')
-  await button('Pen (P)').click()
+  await button('Pen (B)').click()
   const start = await view()
   await page.keyboard.down('Space')
   await page.locator('[aria-label^="Move"][aria-pressed=true]').waitFor()
@@ -286,7 +319,7 @@ try {
   await page.keyboard.up('Space')
   assert.notEqual(await view(), start)
   assert.equal(await paths(), 1, 'moving draws nothing')
-  await page.locator('[aria-label="Pen (P)"][aria-pressed=true]').waitFor()
+  await page.locator('[aria-label="Pen (B)"][aria-pressed=true]').waitFor()
 
   await page.waitForTimeout(300)
   await page.reload()
@@ -345,7 +378,7 @@ try {
   assert.deepEqual(names.map((n) => n.trim()), ['week 1', 'week 2', 'week 10'])
 
   // Removed by hand stays away, deleted from the folder disappears, and a restart asks for one click.
-  await inSidebar('Remove week 2.pdf from group').click()
+  await rowButton('week 2', 'Remove week 2.pdf from group')
   await button('Remove').click()
   await inFolder([], ['week 1.pdf'])
   await inSidebar('week 1').waitFor({ state: 'detached' })
@@ -360,6 +393,138 @@ try {
   assert.equal(await inSidebar('week 2').count(), 0)
   await inSidebar('week 3').click()
   await page.locator('[data-page="0"] canvas').waitFor()
+
+  // Subfolders with a PDF somewhere inside become groups in the group, as deep as they go.
+  const inSubfolder = (path, name) =>
+    page.evaluate(
+      async ([data, path, name]) => {
+        let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('semester')
+        for (const part of path) folder = await folder.getDirectoryHandle(part, { create: true })
+        if (name) {
+          const w = await (await folder.getFileHandle(name, { create: true })).createWritable()
+          await w.write(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
+          await w.close()
+        }
+        window.dispatchEvent(new Event('focus'))
+      },
+      [pdf, path, name],
+    )
+  const region = (name) => page.getByRole('navigation').getByRole('region', { name, exact: true })
+  const toggle = (name) => region(name).locator('h2 button').first()
+  await inSubfolder(['empty'])
+  await inSubfolder(['labs', 'lab 1'], 'sheet.pdf')
+  await inSubfolder(['exams'], 'final.pdf')
+  await region('Statistics').getByRole('region', { name: 'labs' }).waitFor()
+  await region('Statistics').getByRole('region', { name: 'exams' }).waitFor()
+  assert.equal(await region('empty').count(), 0)
+  await toggle('labs').click()
+  await region('labs').getByRole('region', { name: 'lab 1' }).waitFor()
+  await toggle('lab 1').click()
+  await toggle('exams').click()
+  await inSidebar('sheet').click()
+  await page.getByRole('heading', { name: 'sheet.pdf' }).waitFor()
+
+  // Favorites: starred PDFs, in an order set by dragging.
+  const favorites = region('Favorites')
+  await rowButton('sheet', 'Star sheet.pdf')
+  await rowButton('final', 'Star final.pdf')
+  await rowButton('week 3', 'Star week 3.pdf')
+  const favoriteNames = async () => (await favorites.locator('li').allInnerTexts()).map((n) => n.trim())
+  await until(async () => (await favoriteNames()).length === 3, 'three favorites')
+  assert.deepEqual(await favoriteNames(), ['sheet', 'final', 'week 3'])
+  await favorites.locator('li').nth(2).dragTo(favorites.locator('li').nth(0), { targetPosition: { x: 40, y: 4 } })
+  await until(async () => (await favoriteNames())[0] === 'week 3', 'week 3 dragged to the top')
+  await button('Home').click() // an open PDF may ask for access on its own, which would cover the folder too
+  await page.reload()
+  await favorites.locator('li').nth(2).waitFor()
+  assert.deepEqual(await favoriteNames(), ['week 3', 'sheet', 'final'])
+  await inSidebar('Sync folder').click()
+  await inSidebar('Sync folder').waitFor({ state: 'detached' })
+
+  // Groups are reordered by dragging, only next to groups of the same level.
+  const order = () => page.locator('nav section[aria-label] h2 button').evaluateAll((all) => all.map((b) => b.title))
+  assert.equal((await order())[0], 'Leadership and Motivation')
+  await toggle('Statistics').dragTo(toggle('Leadership and Motivation'), { targetPosition: { x: 60, y: 4 } })
+  await until(async () => (await order())[0] === 'Statistics', 'Statistics dragged to the top')
+  const [first, second] = (await order()).filter((n) => n === 'exams' || n === 'labs')
+  await toggle(second).dragTo(toggle(first), { targetPosition: { x: 60, y: 4 } })
+  await until(async () => (await order())[1] === second, 'an inner group moves up')
+  const settled = await order()
+  await toggle(second).dragTo(toggle('Leadership and Motivation'), { targetPosition: { x: 60, y: 4 } })
+  await page.waitForTimeout(200)
+  assert.deepEqual(await order(), settled, 'an inner group stays in its group')
+  await toggle('Statistics').focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  await until(async () => (await order())[0] === 'Leadership and Motivation', 'the keyboard moves groups too')
+
+  // The drop line shows while dragging.
+  const from = await toggle('Statistics').boundingBox()
+  const to = await toggle('Leadership and Motivation').boundingBox()
+  await page.mouse.move(from.x + 60, from.y + 15)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 60, to.y + 12, { steps: 8 })
+  await page.locator('[data-drop=before]').waitFor()
+  await shot('16-dragging')
+  await page.mouse.move(700, 600, { steps: 4 })
+  await page.mouse.up()
+  await until(async () => (await page.locator('[data-drop]').count()) === 0, 'the drop line goes away')
+
+  // A group made by hand inside another one.
+  await toggle('Leadership and Motivation').hover()
+  await inSidebar('New group in Leadership and Motivation').click()
+  await page.getByPlaceholder('Group name').fill('Old exams')
+  await page.keyboard.press('Enter')
+  await region('Leadership and Motivation').getByRole('region', { name: 'Old exams' }).waitFor()
+  await page.mouse.move(700, 600)
+  await shot('17-nested-dark')
+  await button('Switch to light mode').or(button('Switch to dark mode')).click()
+  await shot('17-nested-light')
+  await button('Home').click()
+  await page.getByRole('main').getByRole('region', { name: 'labs' }).first().waitFor()
+  await shot('18-home-nested')
+
+  // Removing an inner group keeps its subfolder away. A subfolder deleted on disk takes its group along.
+  await toggle('exams').hover()
+  await inSidebar('Edit exams').click()
+  await page.getByText('follows the subfolder "exams"').waitFor()
+  await shot('19-edit-inner')
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove group' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+  await region('exams').waitFor({ state: 'detached' })
+  assert.deepEqual(await favoriteNames(), ['week 3', 'sheet'])
+  await inSubfolder(['exams'], 'resit.pdf')
+  await page.waitForTimeout(300)
+  assert.equal(await region('exams').count(), 0)
+  await page.evaluate(async () => {
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('semester')
+    await folder.removeEntry('labs', { recursive: true })
+    window.dispatchEvent(new Event('focus'))
+  })
+  await region('labs').waitFor({ state: 'detached' })
+  await until(async () => (await favoriteNames()).join() === 'week 3', 'the favorite left with its file')
+
+  // Data saved by the version before favorites and nesting still opens.
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('keyval-store')
+        open.onerror = reject
+        open.onsuccess = () => {
+          const store = open.result.transaction('keyval', 'readwrite').objectStore('keyval')
+          store.get('library').onsuccess = (e) => {
+            const { groups, boards } = e.target.result
+            const old = groups.filter((g) => !g.parent).map((g) => ({ ...g, color: '#8c8c8c' }))
+            store.put({ groups: old, boards }, 'library').onsuccess = resolve
+          }
+        }
+      }),
+  )
+  await page.reload()
+  await favorites.getByText('Star a PDF').waitFor()
+  await inSidebar('week 3').waitFor()
+  await inSidebar('Whiteboard 1').waitFor()
+  await inSidebar('Sync folder').click()
+  await inSidebar('Sync folder').waitFor({ state: 'detached' })
 
   // A missing folder says so, and unlinking keeps the PDFs that are there.
   await page.evaluate(async () => {

@@ -92,7 +92,7 @@ function BoardEditor({ board, pen, setPen, dark, toggleDark, initial }: Props & 
   }
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col">
+    <section className={`flex min-w-0 flex-1 flex-col gap-1.5 ${dark ? 'dark-paper' : ''}`}>
       <Header
         title={board.name}
         note="Saved in this browser as you draw"
@@ -104,8 +104,8 @@ function BoardEditor({ board, pen, setPen, dark, toggleDark, initial }: Props & 
           fits: [{ label: 'Fit drawing', icon: <Scan size={19} />, run: fit }],
         }}
       />
-      <div className="flex min-h-0 flex-1">
-        <div ref={area} className="relative min-w-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 gap-1.5">
+        <div ref={area} className="sheet relative min-w-0 flex-1 overflow-hidden">
           <div className="paper absolute inset-0 bg-white" />
           <DrawLayer
             strokes={strokes}

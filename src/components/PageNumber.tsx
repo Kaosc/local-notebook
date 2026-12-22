@@ -22,11 +22,11 @@ export function PageNumber({ page, count, goTo }: Props) {
   }, [typed])
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-2 text-sm text-muted">
       <Arrow label="Previous page" disabled={page <= 1} onClick={() => goTo(page - 1)}>
         <ChevronLeft size={18} />
       </Arrow>
-      <label className="inline-flex items-center gap-2 whitespace-nowrap">
+      <label className="inline-flex items-center gap-2.5 whitespace-nowrap">
         Page
         <input
           inputMode="numeric"
@@ -43,8 +43,8 @@ export function PageNumber({ page, count, goTo }: Props) {
             if (typed) jump(typed)
             setTyped(null)
           }}
-          style={{ width: `${String(count).length + 3}ch` }}
-          className="h-6 min-w-10 rounded-md border border-line bg-transparent text-center font-semibold text-text tabular-nums outline-none hover:border-muted focus:border-ink"
+          style={{ width: `${String(count).length + 4}ch` }}
+          className="h-8 min-w-12 rounded-md border border-line bg-transparent text-center font-semibold text-text tabular-nums outline-none hover:border-muted focus:border-ink"
         />
         <span>of {count}</span>
       </label>
@@ -65,7 +65,7 @@ function Arrow({ label, disabled, onClick, children }: ArrowProps) {
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-6 place-items-center rounded text-text enabled:hover:bg-line/60 disabled:opacity-35"
+      className="grid size-8 place-items-center rounded-md text-text enabled:hover:bg-line/60 disabled:opacity-35"
     >
       {children}
     </button>

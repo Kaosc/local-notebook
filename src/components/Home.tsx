@@ -1,6 +1,7 @@
 import { FileText, Plus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { getBoard, type Board, type Library } from '../lib/store'
+import { childrenOf } from '../lib/groups'
+import { getBoard, type Board, type Group, type Library } from '../lib/store'
 import { boundsOf, type Stroke } from '../lib/strokes'
 import { Marks } from './DrawLayer'
 import type { Selection } from './Sidebar'
@@ -16,7 +17,7 @@ type Props = {
 
 export function Home({ library, select, addBoard, addFiles, notice }: Props) {
   return (
-    <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+    <div className="sheet flex-1 overflow-y-auto bg-desk [scrollbar-gutter:stable]">
       <div className="mx-auto max-w-5xl space-y-10 p-8">
         {notice}
         <section aria-labelledby="home-boards">
@@ -58,44 +59,57 @@ export function Home({ library, select, addBoard, addFiles, notice }: Props) {
             <p className="text-muted">Create a group for a class in the sidebar, then add its PDFs with +.</p>
           )}
           <div className="space-y-4">
-            {library.groups.map((group) => (
-              <section
-                key={group.id}
-                aria-label={group.name}
-                className="relative rounded-lg border border-line bg-panel py-3 pr-3 pl-6"
-              >
-                <span className="absolute inset-y-3 left-2.5 w-[5px] rounded-full" style={{ background: group.color }} />
-                <div className="flex items-center gap-2">
-                  <h3 className="mr-auto min-w-0 truncate font-bold">{group.name}</h3>
-                  <IconButton label={`Add PDFs to ${group.name}`} onClick={() => addFiles(group.id)}>
-                    <Plus size={18} />
-                  </IconButton>
-                </div>
-                {group.files.length === 0 ? (
-                  <p className="text-sm text-muted">No PDFs yet</p>
-                ) : (
-                  <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
-                    {group.files.map((file) => (
-                      <li key={file.id}>
-                        <button
-                          type="button"
-                          title={file.name}
-                          onClick={() => select({ type: 'file', id: file.id })}
-                          className="flex h-11 w-full items-center gap-2 rounded-md bg-line/40 px-3 text-left text-sm hover:bg-line/80"
-                        >
-                          <FileText size={16} className="shrink-0 text-muted" />
-                          <span className="truncate">{file.name.replace(/\.pdf$/i, '')}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+            {childrenOf(library.groups).map((group) => (
+              <div key={group.id} className="rounded-lg border border-line bg-panel p-3">
+                <GroupSection group={group} groups={library.groups} select={select} addFiles={addFiles} />
+              </div>
             ))}
           </div>
         </section>
       </div>
     </div>
+  )
+}
+
+type GroupSectionProps = Pick<Props, 'select' | 'addFiles'> & { group: Group; groups: Group[] }
+
+function GroupSection({ group, groups, select, addFiles }: GroupSectionProps) {
+  const inner = childrenOf(groups, group.id)
+  return (
+    <section aria-label={group.name}>
+      <div className="flex items-center gap-2 rounded-md bg-title pl-3">
+        <h3 className="mr-auto min-w-0 truncate font-bold">{group.name}</h3>
+        <IconButton label={`Add PDFs to ${group.name}`} onClick={() => addFiles(group.id)}>
+          <Plus size={18} />
+        </IconButton>
+      </div>
+      {inner.length > 0 && (
+        <div className="mt-3 ml-4 space-y-3">
+          {inner.map((g) => (
+            <GroupSection key={g.id} group={g} groups={groups} select={select} addFiles={addFiles} />
+          ))}
+        </div>
+      )}
+      {group.files.length > 0 ? (
+        <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
+          {group.files.map((file) => (
+            <li key={file.id}>
+              <button
+                type="button"
+                title={file.name}
+                onClick={() => select({ type: 'file', id: file.id })}
+                className="flex h-11 w-full items-center gap-2 rounded-md bg-line/40 px-3 text-left text-sm hover:bg-line/80"
+              >
+                <FileText size={16} className="shrink-0 text-muted" />
+                <span className="truncate">{file.name.replace(/\.pdf$/i, '')}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        inner.length === 0 && <p className="mt-2 pl-3 text-sm text-muted">No PDFs yet</p>
+      )}
+    </section>
   )
 }
 

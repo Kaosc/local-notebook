@@ -1,4 +1,4 @@
-import { Moon, PanelLeftOpen, Sun, ZoomIn, ZoomOut } from 'lucide-react'
+import { Contrast, Moon, PanelLeftOpen, Sun, ZoomIn, ZoomOut } from 'lucide-react'
 import { createContext, useContext, type ReactNode } from 'react'
 import { IconButton } from './ui'
 
@@ -8,16 +8,20 @@ export const OpenSidebar = createContext<(() => void) | null>(null)
 type Props = {
   title: string
   note?: ReactNode
+  /** Shown left of the zoom buttons. */
+  pages?: ReactNode
   zoom?: { value: number; set: (zoom: number) => void; fits: { label: string; icon: ReactNode; run: () => void }[] }
+  /** For a PDF, which can be light or dark on its own. */
+  paper?: { dark: boolean; toggle: () => void }
   dark: boolean
   toggleDark: () => void
   children?: ReactNode
 }
 
-export function Header({ title, note, zoom, dark, toggleDark, children }: Props) {
+export function Header({ title, note, pages, zoom, paper, dark, toggleDark, children }: Props) {
   const openSidebar = useContext(OpenSidebar)
   return (
-    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-4">
+    <header className="flex h-14 shrink-0 sheet items-center gap-1 bg-toolbar px-4">
       {openSidebar && (
         <IconButton label="Show sidebar" className="mr-2 -ml-2" onClick={openSidebar}>
           <PanelLeftOpen size={19} />
@@ -27,6 +31,7 @@ export function Header({ title, note, zoom, dark, toggleDark, children }: Props)
         <h1 className="truncate text-[15px] leading-5 font-bold">{title}</h1>
         {note && <div className="truncate text-[13px] text-muted">{note}</div>}
       </div>
+      {pages && <div className="mr-5 shrink-0">{pages}</div>}
       {zoom && (
         <>
           <IconButton label="Zoom out" onClick={() => zoom.set(zoom.value / 1.2)}>
@@ -49,6 +54,11 @@ export function Header({ title, note, zoom, dark, toggleDark, children }: Props)
             </IconButton>
           ))}
         </>
+      )}
+      {paper && (
+        <IconButton label={paper.dark ? 'Show this PDF in light mode' : 'Show this PDF in dark mode'} onClick={paper.toggle}>
+          <Contrast size={19} className={paper.dark ? 'rotate-180' : ''} />
+        </IconButton>
       )}
       <IconButton label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleDark}>
         {dark ? <Sun size={19} /> : <Moon size={19} />}

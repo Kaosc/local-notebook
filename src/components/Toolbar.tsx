@@ -18,12 +18,15 @@ const HIGHLIGHTS = [
   ['Orange', '#ffa83d'],
 ] as const
 const SIZES = [
+  ['Extra thin', 0.75],
   ['Thin', 1.5],
   ['Medium', 3],
   ['Thick', 6],
 ] as const
+/** Lines of 0.75 and 1.5 would look the same at this scale. */
+const ICON_HEIGHTS = [1, 2.5, 4, 7]
 const TOOLS: [Tool, string, typeof PenIcon][] = [
-  ['pen', 'Pen (P)', PenIcon],
+  ['pen', 'Pen (B)', PenIcon],
   ['highlighter', 'Highlighter (L)', Highlighter],
   ['rectangle', 'Rectangle (R)', Square],
   ['ellipse', 'Circle (C)', Circle],
@@ -31,7 +34,7 @@ const TOOLS: [Tool, string, typeof PenIcon][] = [
   ['hand', 'Move (H, or hold Space)', Hand],
 ]
 const KEYS: Record<string, Tool> = {
-  p: 'pen',
+  b: 'pen',
   l: 'highlighter',
   r: 'rectangle',
   c: 'ellipse',
@@ -49,6 +52,14 @@ type Props = {
 }
 
 export function Toolbar({ pen, setPen, undo, redo, canUndo, canRedo }: Props) {
+  const highlighting = pen.tool === 'highlighter'
+  const colors = highlighting ? HIGHLIGHTS : COLORS
+  const current = highlighting ? pen.highlight : pen.color
+  const custom = !colors.some(([, c]) => c === current)
+  // Picking a color or size while erasing or moving goes back to the pen.
+  const tool = pen.tool === 'eraser' || pen.tool === 'hand' ? 'pen' : pen.tool
+  const setColor = (color: string) => setPen(highlighting ? { highlight: color } : { color, tool })
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return
@@ -58,26 +69,24 @@ export function Toolbar({ pen, setPen, undo, redo, canUndo, canRedo }: Props) {
         e.preventDefault()
         if (key === 'y' || e.shiftKey) redo()
         else undo()
-      } else if (!e.altKey && KEYS[key]) setPen({ tool: KEYS[key] })
+        return
+      }
+      if (e.altKey) return
+      const size = SIZES[Number(key) - 1]
+      if (KEYS[key]) setPen({ tool: KEYS[key] })
+      else if (size) setPen({ size: size[1], tool })
+      else if (key === 'f') setColor(colors[(colors.findIndex(([, c]) => c === current) + 1) % colors.length][1])
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo, setPen])
-
-  const highlighting = pen.tool === 'highlighter'
-  const colors = highlighting ? HIGHLIGHTS : COLORS
-  const current = highlighting ? pen.highlight : pen.color
-  const custom = !colors.some(([, c]) => c === current)
-  // Picking a color or size while erasing or moving goes back to the pen.
-  const tool = pen.tool === 'eraser' || pen.tool === 'hand' ? 'pen' : pen.tool
-  const setColor = (color: string) => setPen(highlighting ? { highlight: color } : { color, tool })
+  })
 
   return (
     <div
       role="toolbar"
       aria-label="Drawing tools"
       aria-orientation="vertical"
-      className="flex w-13 shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-l border-line bg-toolbar py-2"
+      className="sheet flex w-13 shrink-0 flex-col items-center overflow-y-auto bg-toolbar py-1.5"
     >
       {TOOLS.map(([id, label, Icon]) => (
         <IconButton key={id} label={label} active={pen.tool === id} onClick={() => setPen({ tool: id })}>
@@ -91,7 +100,7 @@ export function Toolbar({ pen, setPen, undo, redo, canUndo, canRedo }: Props) {
         </IconButton>
       ))}
       <label
-        title="Pick any color"
+        title="Pick any color (F goes through the ones above)"
         className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-md focus-within:outline-2 focus-within:outline-ink hover:bg-line/60"
       >
         {custom ? (
@@ -108,14 +117,14 @@ export function Toolbar({ pen, setPen, undo, redo, canUndo, canRedo }: Props) {
         />
       </label>
       <hr className="my-1 w-7 border-line" />
-      {SIZES.map(([name, size]) => (
+      {SIZES.map(([name, size], i) => (
         <IconButton
           key={size}
-          label={name}
+          label={`${name} (${i + 1})`}
           active={pen.size === size}
           onClick={() => setPen({ size, tool })}
         >
-          <span className="w-5 rounded-full bg-current" style={{ height: size + 0.5 }} />
+          <span className="w-5 rounded-full bg-current" style={{ height: ICON_HEIGHTS[i] }} />
         </IconButton>
       ))}
       <hr className="my-1 w-7 border-line" />
@@ -132,7 +141,7 @@ export function Toolbar({ pen, setPen, undo, redo, canUndo, canRedo }: Props) {
 /** Shows the color as it looks on the page, so pen colors follow dark mode. The ring does not. */
 function Swatch({ color, selected, highlight }: { color: string; selected: boolean; highlight: boolean }) {
   return (
-    <span className={`rounded-full ${selected ? 'outline-2 outline-offset-2 outline-ink' : ''}`}>
+    <span className={`rounded-full ring-1 ring-muted/50 ${selected ? 'outline-2 outline-offset-2 outline-ink' : ''}`}>
       <span className={`block size-5 rounded-full ${highlight ? '' : 'paper'}`} style={{ background: color }} />
     </span>
   )

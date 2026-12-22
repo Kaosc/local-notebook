@@ -19,6 +19,9 @@ type Shared = {
   setPen: (change: Partial<Pen>) => void
   dark: boolean
   toggleDark: () => void
+  /** Whether this PDF is shown dark, whatever the app is. */
+  paperDark: boolean
+  togglePaper: () => void
   onCopySaved: (handle: FileSystemFileHandle) => Promise<void>
 }
 
@@ -118,9 +121,9 @@ export function PdfDocument({ onReattach, onRemove, ...shared }: Props) {
   if (result && typeof result === 'object') return <PdfEditor {...shared} loaded={result} />
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col">
+    <section className="flex min-w-0 flex-1 flex-col gap-1.5">
       <Header title={file.name} dark={dark} toggleDark={toggleDark} />
-      <div className="grid flex-1 place-items-center p-6">
+      <div className="sheet grid flex-1 place-items-center bg-desk p-6">
         {result ? (
           <div className="max-w-sm text-center">
             <h2 className="text-lg font-bold">{PROBLEMS[result].title}</h2>
@@ -154,7 +157,7 @@ const CSS_PIXELS_PER_POINT = 96 / 72
 const PADDING = 24
 const clampZoom = (zoom: number) => Math.min(5, Math.max(0.2, zoom))
 
-function PdfEditor({ file, pen, setPen, dark, toggleDark, onCopySaved, loaded }: Shared & { loaded: Loaded }) {
+function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper, onCopySaved, loaded }: Shared & { loaded: Loaded }) {
   const { pages } = loaded.pdf
   const history = useHistory<PageStrokes>(loaded.strokes)
   const { value: strokes, commit } = history
@@ -329,15 +332,12 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, onCopySaved, loaded }:
   }
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col">
+    <section className={`flex min-w-0 flex-1 flex-col gap-1.5 ${paperDark ? 'dark-paper' : ''}`}>
       <Header
         title={file.name}
-        note={
-          <div className="-ml-1.5 flex items-center gap-2">
-            <PageNumber page={page + 1} count={pages.length} goTo={(n) => goToPage(n - 1)} />
-            {dirty && <span className="truncate">Unsaved drawings</span>}
-          </div>
-        }
+        note={dirty && 'Unsaved drawings'}
+        pages={<PageNumber page={page + 1} count={pages.length} goTo={(n) => goToPage(n - 1)} />}
+        paper={{ dark: paperDark, toggle: togglePaper }}
         dark={dark}
         toggleDark={toggleDark}
         zoom={{
@@ -353,8 +353,8 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, onCopySaved, loaded }:
           <Save size={17} /> Save
         </Button>
       </Header>
-      <div className="flex min-h-0 flex-1">
-        <div ref={scroller} data-scroller onScroll={trackPage} className="relative min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
+      <div className="flex min-h-0 flex-1 gap-1.5">
+        <div ref={scroller} data-scroller onScroll={trackPage} className="sheet relative min-w-0 flex-1 overflow-auto bg-desk [scrollbar-gutter:stable]">
           <div className="flex w-max min-w-full flex-col gap-4 p-6">
             {pages.map((info, i) => (
               <PdfPage

@@ -4,20 +4,35 @@ import { useCallback, useEffect, useState } from 'react'
 import type { PageStrokes } from './pdf-ink'
 import type { Stroke } from './strokes'
 
-/** `fromFolder` marks a PDF that comes and goes with the group's linked folder. */
-export type FileLink = { id: string; name: string; fromFolder?: boolean }
-/** `ignored` holds names of PDFs the user removed from the group but not from the folder. */
+/**
+ * `fromFolder` marks a PDF that comes and goes with the group's linked folder.
+ * `dark` is how the user wants to see this PDF. Until they choose, it follows the app.
+ */
+export type FileLink = { id: string; name: string; fromFolder?: boolean; dark?: boolean }
+/** `ignored` holds names of PDFs and subfolders the user removed from the group but not from the folder. */
 export type FolderLink = { name: string; ignored: string[] }
-export type Group = { id: string; name: string; color: string; files: FileLink[]; collapsed?: boolean; folder?: FolderLink }
+export type Group = {
+  id: string
+  name: string
+  files: FileLink[]
+  collapsed?: boolean
+  folder?: FolderLink
+  /** The group this one is inside of. */
+  parent?: string
+  /** Marks a group that stands for a subfolder of its parent's linked folder. */
+  fromFolder?: boolean
+}
 export type Board = { id: string; name: string }
-export type Library = { groups: Group[]; boards: Board[] }
+/** `favorites` holds the ids of starred PDFs in the user's order. */
+export type Library = { groups: Group[]; boards: Board[]; favorites: string[] }
 export type ChangeLibrary = (edit: (library: Library) => Library) => Promise<void>
 
 /** Drawings not yet written to the PDF, with the file's timestamp when they were made. */
 export type Draft = { strokes: PageStrokes; lastModified: number }
 
-const EMPTY: Library = { groups: [], boards: [] }
-export const readLibrary = async () => (await get<Library>('library')) ?? EMPTY
+/** Fills in what a library saved by an older version does not have yet. */
+const complete = (saved?: Partial<Library>): Library => ({ groups: [], boards: [], favorites: [], ...saved })
+export const readLibrary = async () => complete(await get<Library>('library'))
 
 const channel = new BroadcastChannel('local-notebook')
 
@@ -33,7 +48,7 @@ export function useLibrary() {
   }, [])
 
   const change = useCallback<ChangeLibrary>(async (edit) => {
-    await update<Library>('library', (saved) => edit(saved ?? EMPTY))
+    await update<Library>('library', (saved) => edit(complete(saved)))
     setLibrary(await readLibrary())
     channel.postMessage('changed')
   }, [])
