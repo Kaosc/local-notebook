@@ -4,7 +4,7 @@ import { IconButton } from './ui'
 
 type Props = {
   title: string
-  note?: string
+  note?: ReactNode
   zoom?: { value: number; set: (zoom: number) => void; fits: { label: string; icon: ReactNode; run: () => void }[] }
   dark: boolean
   toggleDark: () => void
@@ -15,8 +15,8 @@ export function Header({ title, note, zoom, dark, toggleDark, children }: Props)
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-4">
       <div className="mr-auto min-w-0 pr-3">
-        <h1 className="truncate text-[15px] font-bold">{title}</h1>
-        {note && <p className="truncate text-xs text-muted">{note}</p>}
+        <h1 className="truncate text-[15px] leading-5 font-bold">{title}</h1>
+        {note && <div className="truncate text-[13px] text-muted">{note}</div>}
       </div>
       {zoom && (
         <>

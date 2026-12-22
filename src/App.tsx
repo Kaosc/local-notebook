@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Pen } from './components/DrawLayer'
+import { DEFAULT_GROUP_COLOR, GroupDialog } from './components/GroupDialog'
 import { Header } from './components/Header'
 import { PdfDocument } from './components/PdfDocument'
+import { Home } from './components/Home'
+import { ResizeHandle } from './components/ResizeHandle'
 import { Sidebar, type Selection } from './components/Sidebar'
 import { Button, Dialog } from './components/ui'
 import { Whiteboard } from './components/Whiteboard'
-import { canLinkFiles, pickPdfs } from './lib/files'
+import { canLinkFiles, isBrave, pickPdfs } from './lib/files'
 import { deleteBoard, deleteFileData, getHandle, setHandle, useLibrary, type FileLink, type Group } from './lib/store'
+import { useSpaceHeld } from './lib/use-space-held'
 
-const GROUP_COLORS = ['#d2283c', '#e0a100', '#1c8a4b', '#2f7fd6', '#8a4fc7', '#0f9a9a', '#e07800', '#c2478d']
+const DEFAULT_PEN: Pen = { tool: 'pen', color: '#2446b8', highlight: '#ffe100', size: 3 }
+const SIDEBAR = { min: 190, max: 480, initial: 256 }
 
 function useSaved<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
@@ -22,14 +27,24 @@ function useSaved<T>(key: string, initial: T) {
 const mapGroup = (groups: Group[], id: string, edit: (group: Group) => Group) =>
   groups.map((g) => (g.id === id ? edit(g) : g))
 
+const HELP_TITLE = isBrave ? 'Turn on file access in Brave' : 'Open this site in Chrome or Edge to add PDFs'
+const HELP_TEXT = isBrave
+  ? 'Go to brave://flags/#file-system-access-api, choose Enabled and relaunch Brave. Then press + again.'
+  : 'This browser does not let websites open and save files on your PC. Whiteboards work here, but groups and whiteboards you make here do not move to the other browser.'
+
 type Confirm = { title: string; text: string; action: string; run: () => void }
 
 export function App() {
   const { library, change } = useLibrary()
   const [selected, setSelected] = useSaved<Selection | null>('selected', null)
-  const [pen, setPenState] = useSaved<Pen>('pen', { tool: 'pen', color: '#2446b8', size: 3 })
+  const [savedPen, setPenState] = useSaved<Partial<Pen>>('pen', {})
+  const [sidebarWidth, setSidebarWidth] = useSaved('sidebar-width', SIDEBAR.initial)
+  const spaceHeld = useSpaceHeld()
+  const activePen = useMemo<Pen>(() => ({ ...DEFAULT_PEN, ...savedPen, ...(spaceHeld && { tool: 'hand' }) }), [savedPen, spaceHeld])
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [editedGroup, setEditedGroup] = useState<string | null>(null)
+  const [browserHelp, setBrowserHelp] = useState(false)
 
   const setPen = useCallback((next: Partial<Pen>) => setPenState((p) => ({ ...p, ...next })), [setPenState])
   const toggleDark = () => {
@@ -61,7 +76,7 @@ export function App() {
       ...l,
       groups: [
         ...l.groups,
-        { id: crypto.randomUUID(), name, color: GROUP_COLORS[l.groups.length % GROUP_COLORS.length], files: [] },
+        { id: crypto.randomUUID(), name, color: DEFAULT_GROUP_COLOR, files: [] },
       ],
     }))
   }
@@ -83,9 +98,15 @@ export function App() {
       await setHandle(id, handle)
       first ??= id
     }
-    await change((l) => ({ ...l, groups: mapGroup(l.groups, groupId, (g) => ({ ...g, files: [...g.files, ...added] })) }))
+    await change((l) => ({
+      ...l,
+      groups: mapGroup(l.groups, groupId, (g) => ({ ...g, collapsed: false, files: [...g.files, ...added] })),
+    }))
     setSelected({ type: 'file', id: first! })
   }
+
+  const addFiles = async (id: string) =>
+    canLinkFiles ? linkFiles(id, await pickPdfs(true)) : setBrowserHelp(true)
 
   const removeFile = async (id: string) => {
     await change((l) => ({ ...l, groups: l.groups.map((g) => ({ ...g, files: g.files.filter((f) => f.id !== id) })) }))
@@ -106,6 +127,17 @@ export function App() {
     return true
   }
 
+  const askRemoveGroup = (group: Group) =>
+    setConfirm({
+      title: 'Remove this group?',
+      text: 'Its PDFs stay on your PC. Drawings you have not saved to them are lost.',
+      action: 'Remove',
+      run: async () => {
+        await change((l) => ({ ...l, groups: l.groups.filter((g) => g.id !== group.id) }))
+        await Promise.all(group.files.map((f) => deleteFileData(f.id)))
+      },
+    })
+
   const askRemoveFile = (id: string) =>
     setConfirm({
       title: 'Remove this PDF from the group?',
@@ -117,7 +149,8 @@ export function App() {
   const group = selected?.type === 'file' && library.groups.find((g) => g.files.some((f) => f.id === selected.id))
   const file = group && group.files.find((f) => f.id === selected!.id)
   const board = selected?.type === 'board' && library.boards.find((b) => b.id === selected.id)
-  const shared = { pen, setPen, dark, toggleDark }
+  const edited = library.groups.find((g) => g.id === editedGroup)
+  const shared = { pen: activePen, setPen, dark, toggleDark }
 
   let content: ReactNode
   if (file) {
@@ -136,19 +169,21 @@ export function App() {
   } else {
     content = (
       <section className="flex min-w-0 flex-1 flex-col">
-        <Header title="Local Notebook" dark={dark} toggleDark={toggleDark} />
-        <div className="grid flex-1 place-items-center p-6">
-          <div className="max-w-sm text-center">
-            <h2 className="text-lg font-bold">
-              {canLinkFiles ? 'Open something to draw on' : 'Use Chrome or Edge to open PDFs'}
-            </h2>
-            <p className="mt-1 text-muted">
-              {canLinkFiles
-                ? 'Create a group for a class, then press + next to its name to add PDFs. Or start a whiteboard.'
-                : 'This browser cannot save to files on your PC. Whiteboards work here.'}
-            </p>
-          </div>
-        </div>
+        <Header title="Home" dark={dark} toggleDark={toggleDark} />
+        <Home
+          library={library}
+          select={setSelected}
+          addBoard={addBoard}
+          addFiles={addFiles}
+          notice={
+            !canLinkFiles && (
+              <div className="rounded-lg border border-line bg-panel p-4">
+                <h2 className="font-bold">{HELP_TITLE}</h2>
+                <p className="mt-1 text-muted">{HELP_TEXT}</p>
+              </div>
+            )
+          }
+        />
       </section>
     )
   }
@@ -156,10 +191,10 @@ export function App() {
   return (
     <div className="flex h-full">
       <Sidebar
+        width={sidebarWidth}
         library={library}
         selected={selected}
         select={setSelected}
-        canLinkFiles={canLinkFiles}
         addBoard={addBoard}
         renameBoard={(id, name) =>
           change((l) => ({ ...l, boards: l.boards.map((b) => (b.id === id ? { ...b, name } : b)) }))
@@ -176,23 +211,40 @@ export function App() {
           })
         }
         addGroup={addGroup}
-        renameGroup={(id, name) => change((l) => ({ ...l, groups: mapGroup(l.groups, id, (g) => ({ ...g, name })) }))}
-        removeGroup={(id) =>
-          setConfirm({
-            title: 'Remove this group?',
-            text: 'Its PDFs stay on your PC. Drawings you have not saved to them are lost.',
-            action: 'Remove',
-            run: async () => {
-              const files = library.groups.find((g) => g.id === id)?.files ?? []
-              await change((l) => ({ ...l, groups: l.groups.filter((g) => g.id !== id) }))
-              await Promise.all(files.map((f) => deleteFileData(f.id)))
-            },
-          })
+        toggleGroup={(id) =>
+          change((l) => ({ ...l, groups: mapGroup(l.groups, id, (g) => ({ ...g, collapsed: !g.collapsed })) }))
         }
-        addFiles={async (id) => linkFiles(id, await pickPdfs(true))}
+        editGroup={setEditedGroup}
+        addFiles={addFiles}
+        atHome={!file && !board}
         removeFile={askRemoveFile}
       />
+      <ResizeHandle width={sidebarWidth} {...SIDEBAR} onChange={setSidebarWidth} />
       <main className="flex min-w-0 flex-1">{content}</main>
+      {edited && (
+        <GroupDialog
+          group={edited}
+          onClose={() => setEditedGroup(null)}
+          onSave={(next) => {
+            change((l) => ({ ...l, groups: mapGroup(l.groups, edited.id, (g) => ({ ...g, ...next })) }))
+            setEditedGroup(null)
+          }}
+          onRemove={() => {
+            setEditedGroup(null)
+            askRemoveGroup(edited)
+          }}
+        />
+      )}
+      {browserHelp && (
+        <Dialog title={HELP_TITLE} onClose={() => setBrowserHelp(false)}>
+          <p className="mb-5 text-muted select-text">{HELP_TEXT}</p>
+          <div className="flex justify-end">
+            <Button look="main" onClick={() => setBrowserHelp(false)}>
+              Got it
+            </Button>
+          </div>
+        </Dialog>
+      )}
       {confirm && (
         <Dialog title={confirm.title} onClose={() => setConfirm(null)}>
           <p className="mb-5 text-muted">{confirm.text}</p>

@@ -1,4 +1,4 @@
-import { FileText, Pencil, Plus, Presentation, Trash2, X } from 'lucide-react'
+import { ChevronDown, FileText, House, Pencil, Plus, Presentation, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Library } from '../lib/store'
 import { IconButton } from './ui'
@@ -6,18 +6,19 @@ import { IconButton } from './ui'
 export type Selection = { type: 'board' | 'file'; id: string }
 
 type Props = {
+  width: number
   library: Library
   selected: Selection | null
-  select: (selection: Selection) => void
+  select: (selection: Selection | null) => void
+  atHome: boolean
   addBoard: () => void
   renameBoard: (id: string, name: string) => void
   removeBoard: (id: string) => void
   addGroup: (name: string) => void
-  renameGroup: (id: string, name: string) => void
-  removeGroup: (id: string) => void
+  toggleGroup: (id: string) => void
+  editGroup: (id: string) => void
   addFiles: (groupId: string) => void
   removeFile: (id: string) => void
-  canLinkFiles: boolean
 }
 
 export function Sidebar(p: Props) {
@@ -35,8 +36,16 @@ export function Sidebar(p: Props) {
   )
 
   return (
-    <nav aria-label="Library" className="flex w-64 shrink-0 flex-col border-r border-line bg-panel">
+    <nav aria-label="Library" style={{ width: p.width }} className="flex shrink-0 flex-col border-r border-line bg-sidebar">
       <div className="border-b border-line p-3">
+        <button
+          type="button"
+          aria-current={p.atHome || undefined}
+          onClick={() => p.select(null)}
+          className={`mb-2 flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm font-semibold ${p.atHome ? 'bg-line/80' : 'hover:bg-line/40'}`}
+        >
+          <House size={17} /> Home
+        </button>
         <button
           type="button"
           onClick={p.addBoard}
@@ -70,36 +79,45 @@ export function Sidebar(p: Props) {
 
       <div className="flex-1 overflow-y-auto pb-4">
         {p.library.groups.map((group) => (
-          // The colored edge is the group's binder tab.
           <section
             key={group.id}
             aria-label={group.name}
-            className="mt-3 border-l-[5px] pr-3 pl-2"
-            style={{ borderColor: group.color }}
+            className="relative mt-3 pr-3 pl-3"
           >
-            {editing === group.id ? (
-              nameBox(group.id, group.name, (name) => p.renameGroup(group.id, name))
-            ) : (
-              <div className="group flex items-center">
-                <h2 className="mr-auto min-w-0 pl-2 text-[15px] leading-tight font-bold wrap-break-word">
-                  {group.name}
-                </h2>
-                <SmallButton label={`Rename ${group.name}`} onClick={() => setEditing(group.id)}>
-                  <Pencil size={14} />
-                </SmallButton>
-                <SmallButton label={`Remove ${group.name}`} onClick={() => p.removeGroup(group.id)}>
-                  <Trash2 size={14} />
-                </SmallButton>
-                <IconButton
-                  label={`Add PDFs to ${group.name}`}
-                  disabled={!p.canLinkFiles}
-                  onClick={() => p.addFiles(group.id)}
+            <span
+              data-marker
+              className="absolute inset-y-0 left-1 w-[5px] rounded-full"
+              style={{ background: group.color }}
+            />
+            <div className="group flex items-center">
+              <h2 className="min-w-0 flex-1 text-[15px] leading-tight font-bold">
+                <button
+                  type="button"
+                  aria-expanded={!group.collapsed}
+                  title={group.collapsed ? 'Show files' : 'Hide files'}
+                  onClick={() => p.toggleGroup(group.id)}
+                  className="flex min-h-9 w-full items-center gap-1.5 rounded-md px-1 text-left hover:bg-line/40"
                 >
-                  <Plus size={18} />
-                </IconButton>
-              </div>
-            )}
-            {group.files.length === 0 ? (
+                  <ChevronDown
+                    size={16}
+                    className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${group.collapsed ? '-rotate-90' : ''}`}
+                  />
+                  <span className="min-w-0 wrap-break-word">{group.name}</span>
+                  {group.collapsed && (
+                    <span className="ml-auto pl-1 text-sm font-normal text-muted tabular-nums">
+                      {group.files.length}
+                    </span>
+                  )}
+                </button>
+              </h2>
+              <SmallButton label={`Edit ${group.name}`} onClick={() => p.editGroup(group.id)}>
+                <Pencil size={14} />
+              </SmallButton>
+              <IconButton label={`Add PDFs to ${group.name}`} onClick={() => p.addFiles(group.id)}>
+                <Plus size={18} />
+              </IconButton>
+            </div>
+            {group.collapsed ? null : group.files.length === 0 ? (
               <p className="pl-2 text-sm text-muted">Press + to add PDFs</p>
             ) : (
               <ul>

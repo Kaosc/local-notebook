@@ -2,10 +2,11 @@
 
 Keep your class PDFs in groups, draw on them and save, all in the browser. No account and no server.
 
+- A home page with all whiteboards and groups. Refreshing reopens what you had open.
 - Groups in the sidebar, one per class. Press + to link PDFs from your PC.
-- Pen with any color, stroke eraser, undo and redo.
+- Pen, highlighter, rectangle and circle in any color, stroke eraser, undo and redo.
 - Zoom, fit width, fit page. Dark mode also darkens the PDF, but not the saved file.
-- Save to the original file or to a copy. Drawings are standard PDF ink, so other PDF apps show them and you can still erase them here later.
+- Save to the original file or to a copy. Drawings are standard PDF annotations, so other PDF apps show them and you can still erase them here later.
 - Whiteboards that save themselves.
 
 Use Chrome or Edge. Firefox and Safari cannot save to files on your PC
@@ -35,4 +36,4 @@ The browser test needs Chrome installed.
 
 ## Shortcuts
 
-P pen, E eraser, H move, Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+wheel zoom.
+P pen, L highlighter, R rectangle, C circle (hold Shift for equal sides), E eraser, H move (or hold Space), Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+wheel zoom.

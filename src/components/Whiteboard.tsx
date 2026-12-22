@@ -1,7 +1,7 @@
 import { Scan } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getBoard, setBoard, type Board } from '../lib/store'
-import type { Stroke } from '../lib/strokes'
+import { boundsOf, type Stroke } from '../lib/strokes'
 import { useHistory } from '../lib/use-history'
 import { DrawLayer, type Pen } from './DrawLayer'
 import { Header } from './Header'
@@ -78,15 +78,7 @@ function BoardEditor({ board, pen, setPen, dark, toggleDark, initial }: Props & 
 
   const fit = () => {
     if (!strokes.length) return setView({ x: 0, y: 0, zoom: 1 })
-    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
-    for (const s of strokes) {
-      for (const [x, y] of s.points) {
-        left = Math.min(left, x)
-        top = Math.min(top, y)
-        right = Math.max(right, x)
-        bottom = Math.max(bottom, y)
-      }
-    }
+    const { left, top, right, bottom } = boundsOf(strokes)
     const margin = 40
     const zoom = Math.max(
       0.1,
@@ -113,7 +105,8 @@ function BoardEditor({ board, pen, setPen, dark, toggleDark, initial }: Props & 
         }}
       />
       <div className="flex min-h-0 flex-1">
-        <div ref={area} className="paper relative min-w-0 flex-1 overflow-hidden bg-white">
+        <div ref={area} className="relative min-w-0 flex-1 overflow-hidden">
+          <div className="paper absolute inset-0 bg-white" />
           <DrawLayer
             strokes={strokes}
             pen={pen}

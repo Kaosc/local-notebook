@@ -2,7 +2,7 @@ import { degrees, PDFDocument } from '@cantoo/pdf-lib'
 import { getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { extractStrokes, transformStroke, writeStrokes } from '../src/lib/pdf-ink'
-import { hitsStroke, type Stroke } from '../src/lib/strokes'
+import { hitsStroke, isShape, type Stroke } from '../src/lib/strokes'
 
 const stroke = (over: Partial<Stroke> = {}): Stroke => ({
   id: 'a',
@@ -12,6 +12,13 @@ const stroke = (over: Partial<Stroke> = {}): Stroke => ({
   points: [[50, 60, 0.5], [80, 90, 0.5], [120, 70, 0.5]],
   ...over,
 })
+
+const corners = ({ points: [a, b] }: Stroke) => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[0], b[0]),
+  Math.max(a[1], b[1]),
+]
 
 async function makePdf(rotation = 0) {
   const doc = await PDFDocument.create()
@@ -35,15 +42,25 @@ describe('strokes in a PDF', () => {
     const pdf = await makePdf(rotation)
     const m = matrices(await openPages(pdf))
     const pen = stroke({ id: 'b', simulated: false, points: [[10, 10, 0.2], [30, 40, 0.9]] })
-    const saved = await writeStrokes(pdf, { 1: [stroke(), pen] }, m)
+    const drawn = [
+      stroke({ kind: 'pen' }),
+      pen,
+      stroke({ id: 'h', kind: 'highlighter', size: 15 }),
+      stroke({ id: 'r', kind: 'rectangle', points: [[50, 60, 0.5], [150, 100, 0.5]] }),
+      stroke({ id: 'e', kind: 'ellipse', points: [[50, 60, 0.5], [150, 100, 0.5]] }),
+    ]
+    const saved = await writeStrokes(pdf, { 1: drawn }, m)
     const { strokes } = await extractStrokes(saved)
 
     expect(Object.keys(strokes)).toEqual(['1'])
     const back = strokes[1].map((s) => transformStroke(s, m[1]))
-    ;[stroke(), pen].forEach((want, i) => {
-      expect(back[i]).toMatchObject({ id: want.id, color: want.color, simulated: want.simulated })
+    expect(back).toHaveLength(drawn.length)
+    drawn.forEach((want, i) => {
+      expect(back[i]).toMatchObject({ id: want.id, kind: want.kind ?? 'pen', color: want.color, simulated: want.simulated })
       expect(back[i].size).toBeCloseTo(want.size)
-      want.points.flat().forEach((v, k) => expect(back[i].points.flat()[k]).toBeCloseTo(v))
+      // A rotated page may name a shape's opposite corners the other way round.
+      const flat = (s: Stroke) => (isShape(s) ? corners(s) : s.points.flat())
+      flat(want).forEach((v, k) => expect(flat(back[i])[k]).toBeCloseTo(v))
     })
   })
 
@@ -53,6 +70,16 @@ describe('strokes in a PDF', () => {
     const annotations = await (await openPages(saved))[0].getAnnotations()
     expect(annotations).toHaveLength(1)
     expect(annotations[0]).toMatchObject({ subtype: 'Ink', hasAppearance: true })
+  })
+
+  it('are saved as the matching annotation type', async () => {
+    const pdf = await makePdf()
+    const shapes = (['rectangle', 'ellipse', 'highlighter'] as const).map((kind) =>
+      stroke({ id: kind, kind, points: [[50, 60, 0.5], [150, 100, 0.5]] }),
+    )
+    const saved = await writeStrokes(pdf, { 0: shapes }, matrices(await openPages(pdf)))
+    const annotations = await (await openPages(saved))[0].getAnnotations()
+    expect(annotations.map((a) => a.subtype)).toEqual(['Square', 'Circle', 'Ink'])
   })
 
   it('are replaced, not stacked, when saving again', async () => {
@@ -87,6 +114,12 @@ describe('eraser', () => {
   it('hits the line between points and misses elsewhere', () => {
     expect(hitsStroke(stroke(), 65, 75, 2)).toBe(true)
     expect(hitsStroke(stroke(), 65, 120, 2)).toBe(false)
+  })
+  it.each(['rectangle', 'ellipse'] as const)('hits the line of a %s, not its inside', (kind) => {
+    const shape = stroke({ kind, points: [[0, 0, 0.5], [100, 60, 0.5]] })
+    expect(hitsStroke(shape, 50, 0, 2)).toBe(true)
+    expect(hitsStroke(shape, 0, 30, 2)).toBe(true)
+    expect(hitsStroke(shape, 50, 30, 2)).toBe(false)
   })
   it('hits a single dot', () => {
     expect(hitsStroke(stroke({ points: [[5, 5, 0.5]] }), 6, 6, 2)).toBe(true)

@@ -4,30 +4,40 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --desk: #dfe5ea;
-  --panel: #f8fafb;
-  --line: #c9d2da;
-  --text: #1c2733;
-  --muted: #566473;
-  --ink: #2446b8;
+  color-scheme: light;
+  --desk: #e4e4e4;
+  --panel: #fafafa;
+  --sidebar: #f2f2f2;
+  --toolbar: #fafafa;
+  --line: #cfcfcf;
+  --scroll: #a8a8a8;
+  --text: #1a1a1a;
+  --muted: #5e5e5e;
+  --ink: #1a1a1a;
   --on-ink: #ffffff;
   --danger: #b92536;
 }
 .dark {
-  --desk: #161d29;
-  --panel: #212a39;
-  --line: #364257;
-  --text: #e6ebf2;
-  --muted: #a0adbf;
-  --ink: #9db4ff;
-  --on-ink: #14203f;
-  --danger: #ff98a2;
+  color-scheme: dark;
+  --desk: #000000;
+  --panel: #151515;
+  --sidebar: #0a0a0a;
+  --toolbar: #0a0a0a;
+  --line: #333333;
+  --scroll: #4a4a4a;
+  --text: #f0f0f0;
+  --muted: #a6a6a6;
+  --ink: #cfcfcf;
+  --on-ink: #141414;
+  --danger: #ff8f99;
 }
 
 @theme inline {
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
   --color-desk: var(--desk);
   --color-panel: var(--panel);
+  --color-sidebar: var(--sidebar);
+  --color-toolbar: var(--toolbar);
   --color-line: var(--line);
   --color-text: var(--text);
   --color-muted: var(--muted);
@@ -41,6 +51,10 @@
   body,
   #root {
     height: 100%;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll) transparent;
   }
   body {
     background: var(--desk);
@@ -61,5 +75,13 @@
 
 /* Paper turns dark and dark ink turns light, while colors keep their hue. Saved files are not affected. */
 .dark .paper {
-  filter: invert(0.91) hue-rotate(180deg);
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+/* Highlighted text stays readable: on white paper the color multiplies, on dark paper it lies over it. */
+.highlights {
+  mix-blend-mode: multiply;
+}
+.dark .highlights {
+  mix-blend-mode: normal;
 }

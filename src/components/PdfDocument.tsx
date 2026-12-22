@@ -8,6 +8,7 @@ import type { Stroke } from '../lib/strokes'
 import { useHistory } from '../lib/use-history'
 import type { Pen } from './DrawLayer'
 import { Header } from './Header'
+import { PageNumber } from './PageNumber'
 import { PdfPage } from './PdfPage'
 import { Toolbar } from './Toolbar'
 import { Button, Dialog } from './ui'
@@ -185,9 +186,11 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, onCopySaved, loaded }:
   // Zooming keeps the point under the cursor (or the middle of the view) in place.
   const anchor = useRef<{ x: number; y: number; ratio: number } | null>(null)
   const zoomRef = useRef(zoom)
+  const fitsWidth = useRef(true)
   const setZoom = useCallback((next: number, at?: { x: number; y: number }) => {
     const el = scroller.current!
     const value = clampZoom(next)
+    fitsWidth.current = false
     anchor.current = {
       x: at?.x ?? el.clientWidth / 2,
       y: at?.y ?? el.clientHeight / 2,
@@ -205,25 +208,41 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, onCopySaved, loaded }:
     anchor.current = null
   }, [zoom])
 
+  // Where the last jump landed. Near the end the page cannot reach the top, so remember which one was asked for.
+  const landed = useRef<number | null>(null)
+  const goToPage = useCallback((index: number) => {
+    const el = scroller.current
+    const target = el?.querySelector<HTMLElement>(`[data-page="${index}"]`)
+    if (!el || !target) return
+    el.scrollTop = target.offsetTop - PADDING
+    landed.current = el.scrollTop
+    setPage(index)
+  }, [])
+
   const fitWidth = useCallback(() => {
     const widest = Math.max(...pages.map((p) => p.width))
     setZoom((scroller.current!.clientWidth - PADDING * 2) / (widest * CSS_PIXELS_PER_POINT))
+    fitsWidth.current = true
   }, [pages, setZoom])
   const fitPage = useCallback(() => {
     const el = scroller.current!
     const { width, height } = pages[page]
     const fit = Math.min((el.clientWidth - PADDING * 2) / width, (el.clientHeight - PADDING * 2) / height)
     setZoom(fit / CSS_PIXELS_PER_POINT)
-    requestAnimationFrame(() => {
-      const target = el.querySelector<HTMLElement>(`[data-page="${page}"]`)
-      if (target) el.scrollTop = target.offsetTop - PADDING
-    })
-  }, [pages, page, setZoom])
+    requestAnimationFrame(() => goToPage(page))
+  }, [pages, page, setZoom, goToPage])
 
   useLayoutEffect(() => {
     fitWidth()
     anchor.current = null
     scroller.current!.scrollTop = 0
+  }, [fitWidth])
+
+  // A page fitted to the width stays fitted when the window or sidebar is resized.
+  useEffect(() => {
+    const observer = new ResizeObserver(() => scroller.current && fitsWidth.current && fitWidth())
+    observer.observe(scroller.current!)
+    return () => observer.disconnect()
   }, [fitWidth])
 
   useEffect(() => {
@@ -240,6 +259,8 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, onCopySaved, loaded }:
 
   const trackPage = () => {
     const el = scroller.current!
+    if (landed.current !== null && Math.abs(el.scrollTop - landed.current) < 1) return
+    landed.current = null
     const middle = el.scrollTop + el.clientHeight / 2
     const all = [...el.querySelectorAll<HTMLElement>('[data-page]')]
     const at = all.findIndex((p) => p.offsetTop + p.offsetHeight >= middle)
@@ -311,7 +332,12 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, onCopySaved, loaded }:
     <section className="flex min-w-0 flex-1 flex-col">
       <Header
         title={file.name}
-        note={`Page ${page + 1} of ${pages.length}${dirty ? ', unsaved drawings' : ''}`}
+        note={
+          <div className="-ml-1.5 flex items-center gap-2">
+            <PageNumber page={page + 1} count={pages.length} goTo={(n) => goToPage(n - 1)} />
+            {dirty && <span className="truncate">Unsaved drawings</span>}
+          </div>
+        }
         dark={dark}
         toggleDark={toggleDark}
         zoom={{
@@ -328,7 +354,7 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, onCopySaved, loaded }:
         </Button>
       </Header>
       <div className="flex min-h-0 flex-1">
-        <div ref={scroller} data-scroller onScroll={trackPage} className="relative min-w-0 flex-1 overflow-auto">
+        <div ref={scroller} data-scroller onScroll={trackPage} className="relative min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
           <div className="flex w-max min-w-full flex-col gap-4 p-6">
             {pages.map((info, i) => (
               <PdfPage

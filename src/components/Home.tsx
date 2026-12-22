@@ -1,0 +1,129 @@
+import { FileText, Plus } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { getBoard, type Board, type Library } from '../lib/store'
+import { boundsOf, type Stroke } from '../lib/strokes'
+import { Marks } from './DrawLayer'
+import type { Selection } from './Sidebar'
+import { IconButton } from './ui'
+
+type Props = {
+  library: Library
+  select: (selection: Selection) => void
+  addBoard: () => void
+  addFiles: (groupId: string) => void
+  notice: ReactNode
+}
+
+export function Home({ library, select, addBoard, addFiles, notice }: Props) {
+  return (
+    <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+      <div className="mx-auto max-w-5xl space-y-10 p-8">
+        {notice}
+        <section aria-labelledby="home-boards">
+          <h2 id="home-boards" className="mb-3 text-lg font-bold">
+            Whiteboards
+          </h2>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4">
+            {library.boards.map((board) => (
+              <li key={board.id}>
+                <button
+                  type="button"
+                  onClick={() => select({ type: 'board', id: board.id })}
+                  className="block w-full overflow-hidden rounded-lg border border-line bg-panel text-left hover:border-muted"
+                >
+                  <BoardPreview board={board} />
+                  <span className="block truncate border-t border-line px-3 py-2 text-sm font-semibold">
+                    {board.name}
+                  </span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                onClick={addBoard}
+                className="flex size-full min-h-24 items-center justify-center gap-2 rounded-lg border border-dashed border-muted/60 text-sm font-semibold hover:bg-line/40"
+              >
+                <Plus size={17} /> New whiteboard
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="home-groups">
+          <h2 id="home-groups" className="mb-3 text-lg font-bold">
+            PDF groups
+          </h2>
+          {library.groups.length === 0 && (
+            <p className="text-muted">Create a group for a class in the sidebar, then add its PDFs with +.</p>
+          )}
+          <div className="space-y-4">
+            {library.groups.map((group) => (
+              <section
+                key={group.id}
+                aria-label={group.name}
+                className="relative rounded-lg border border-line bg-panel py-3 pr-3 pl-6"
+              >
+                <span className="absolute inset-y-3 left-2.5 w-[5px] rounded-full" style={{ background: group.color }} />
+                <div className="flex items-center gap-2">
+                  <h3 className="mr-auto min-w-0 truncate font-bold">{group.name}</h3>
+                  <IconButton label={`Add PDFs to ${group.name}`} onClick={() => addFiles(group.id)}>
+                    <Plus size={18} />
+                  </IconButton>
+                </div>
+                {group.files.length === 0 ? (
+                  <p className="text-sm text-muted">No PDFs yet</p>
+                ) : (
+                  <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
+                    {group.files.map((file) => (
+                      <li key={file.id}>
+                        <button
+                          type="button"
+                          title={file.name}
+                          onClick={() => select({ type: 'file', id: file.id })}
+                          className="flex h-11 w-full items-center gap-2 rounded-md bg-line/40 px-3 text-left text-sm hover:bg-line/80"
+                        >
+                          <FileText size={16} className="shrink-0 text-muted" />
+                          <span className="truncate">{file.name.replace(/\.pdf$/i, '')}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function BoardPreview({ board }: { board: Board }) {
+  const [strokes, setStrokes] = useState<Stroke[]>([])
+  useEffect(() => {
+    let current = true
+    getBoard(board.id).then((s) => current && setStrokes(s))
+    return () => {
+      current = false
+    }
+  }, [board.id])
+
+  const { left, top, right, bottom } = strokes.length ? boundsOf(strokes) : { left: 0, top: 0, right: 1, bottom: 1 }
+  // Small drawings keep a natural size instead of filling the card.
+  const width = Math.max(right - left + 40, 400)
+  const height = Math.max(bottom - top + 40, 250)
+  const viewBox = `${(left + right - width) / 2} ${(top + bottom - height) / 2} ${width} ${height}`
+
+  return (
+    <span className="relative block aspect-8/5" aria-hidden>
+      <span className="paper absolute inset-0 bg-white" />
+      <svg viewBox={viewBox} className="highlights absolute inset-0 size-full">
+        <Marks strokes={strokes} highlighter />
+      </svg>
+      <svg viewBox={viewBox} className="paper absolute inset-0 size-full">
+        <Marks strokes={strokes} />
+      </svg>
+    </span>
+  )
+}

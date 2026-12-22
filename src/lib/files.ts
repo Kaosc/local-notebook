@@ -1,4 +1,6 @@
 export const canLinkFiles = 'showOpenFilePicker' in window
+/** Brave has the file API but ships with it switched off. */
+export const isBrave = 'brave' in navigator
 
 const PDF_TYPES = [{ description: 'PDF files', accept: { 'application/pdf': ['.pdf' as const] } }]
 

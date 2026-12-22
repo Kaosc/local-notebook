@@ -5,7 +5,7 @@ import type { PageStrokes } from './pdf-ink'
 import type { Stroke } from './strokes'
 
 export type FileLink = { id: string; name: string }
-export type Group = { id: string; name: string; color: string; files: FileLink[] }
+export type Group = { id: string; name: string; color: string; files: FileLink[]; collapsed?: boolean }
 export type Board = { id: string; name: string }
 export type Library = { groups: Group[]; boards: Board[] }
 

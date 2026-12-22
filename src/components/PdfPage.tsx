@@ -70,11 +70,11 @@ export const PdfPage = memo(function PdfPage({ info, index, scale, strokes, pen,
     <div
       ref={box}
       data-page={index}
-      className="paper relative mx-auto shrink-0 bg-white shadow-md"
+      className="relative mx-auto shrink-0 shadow-md"
       style={{ width: info.width * scale, height: info.height * scale }}
     >
-      <div ref={holder} className="absolute inset-0" />
-      {failed && <p className="absolute inset-x-0 top-4 text-center text-sm text-black">This page could not be shown.</p>}
+      <div ref={holder} className="paper absolute inset-0 bg-white" />
+      {failed && <p className="absolute inset-x-0 top-4 text-center text-sm">This page could not be shown.</p>}
       {near && (
         <DrawLayer
           strokes={strokes}

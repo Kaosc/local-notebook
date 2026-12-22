@@ -21,7 +21,7 @@ for (let i = 1; i <= 3; i++) {
 const pdf = Buffer.from(await doc.save()).toString('base64')
 
 const server = await preview({ preview: { port: 4199 } })
-const browser = await chromium.launch({ channel: process.env.CHROME_PATH ? undefined : 'chrome', executablePath: process.env.CHROME_PATH })
+const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], channel: process.env.CHROME_PATH ? undefined : 'chrome', executablePath: process.env.CHROME_PATH })
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
 await context.addInitScript(() => {
   const root = () => navigator.storage.getDirectory()
@@ -38,6 +38,7 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 
 const shot = (name) => page.screenshot({ path: `test-output/${name}.png` })
 const button = (name, exact = true) => page.getByRole('button', { name, exact })
+const inSidebar = (name) => page.getByRole('navigation').getByRole('button', { name, exact: true })
 const paths = () => page.locator('[data-testid=draw-layer] path').count()
 const annotations = async (name) => {
   const bytes = await page.evaluate(async (n) => {
@@ -52,6 +53,14 @@ const drag = async (points) => {
   await page.mouse.down()
   for (const p of points.slice(1)) await page.mouse.move(...p, { steps: 8 })
   await page.mouse.up()
+}
+/** Chrome may still count the last click as leave to ask for access, and then the file opens by itself. */
+const reopen = async () => {
+  await page.reload()
+  const canvas = page.locator('[data-page="0"] canvas')
+  await button('Open file').or(canvas).first().waitFor()
+  if (await button('Open file').isVisible()) await button('Open file').click()
+  await canvas.waitFor()
 }
 const until = async (check, what) => {
   for (let i = 0; i < 50; i++) {
@@ -77,13 +86,35 @@ try {
   await page.getByPlaceholder('Class name').fill('Leadership and Motivation')
   await page.keyboard.press('Enter')
   await page.evaluate(() => (window.pick = ['midterm.pdf']))
-  await button('Add PDFs to Leadership and Motivation').click()
+  await inSidebar('Add PDFs to Leadership and Motivation').click()
   await page.locator('[data-page="0"] canvas').waitFor()
-  await page.getByText('Page 1 of 3').waitFor()
+  const number = page.getByLabel('Page number')
+  assert.equal(await number.inputValue(), '1')
+  await number.click()
+  await shot('0-page-focus')
+
+  // Typing a page number goes there, with or without Enter. Too high a number goes to the last page.
+  const topOf = (n) => page.locator(`[data-page="${n - 1}"]`).evaluate((el) => el.getBoundingClientRect().top)
+  await number.fill('2')
+  await until(async () => (await topOf(2)) < 100, 'page 2 without Enter')
+  await number.fill('99')
+  await number.press('Enter')
+  assert.equal(await number.inputValue(), '3')
+  assert.ok((await topOf(3)) < 400)
+  await shot('0-page-number')
+  assert.ok(await button('Next page').isDisabled())
+  await button('Previous page').click()
+  assert.equal(await number.inputValue(), '2')
+  await until(async () => Math.abs((await topOf(2)) - 80) < 2, 'the arrow goes to page 2')
+  await button('Next page').click()
+  assert.equal(await number.inputValue(), '3')
+  await number.fill('1')
+  await number.press('Enter')
+  await until(async () => (await topOf(1)) > 70, 'back to page 1')
 
   // Draw in two colors, erase one, undo, redo.
   await drag([[500, 350], [600, 400], [700, 330]])
-  await button('Red pen').click()
+  await button('Red').click()
   await drag([[500, 500], [600, 520], [750, 480]])
   assert.equal(await paths(), 2)
   await shot('1-light')
@@ -96,23 +127,19 @@ try {
   assert.equal(await paths(), 1)
 
   // Unsaved drawings survive a reload, and the browser may need to ask for access again.
-  await page.getByText('unsaved drawings').waitFor()
+  await page.getByText('Unsaved drawings').waitFor()
   await page.waitForTimeout(200)
   await page.addInitScript(() => (window.permission = 'prompt'))
-  await page.reload()
-  await button('Open file').click()
-  await page.locator('[data-page="0"] canvas').waitFor()
+  await reopen()
   assert.equal(await paths(), 1, 'the draft came back')
 
   // Save to original, reload, and erase what was saved.
   await button('Save').click()
   await shot('2-save')
   await button('Save to original').click()
-  await page.getByText('unsaved drawings').waitFor({ state: 'detached' })
+  await page.getByText('Unsaved drawings').waitFor({ state: 'detached' })
   assert.equal(await annotations('midterm.pdf'), 1)
-  await page.reload()
-  await button('Open file').click()
-  await page.locator('[data-page="0"] canvas').waitFor()
+  await reopen()
   assert.equal(await paths(), 1, 'saved strokes stay editable')
 
   // Dark mode on the PDF.
@@ -121,7 +148,7 @@ try {
   await shot('3-dark')
 
   // A copy leaves the original alone and joins the group.
-  await button('Blue pen').click()
+  await button('Blue').click()
   await drag([[500, 600], [700, 620]])
   await button('Save').click()
   await button('Save a copy').click()
@@ -141,12 +168,84 @@ try {
   await button('Fit width').click()
   await until(async () => Math.abs((await width()) - before) < 20, 'fit width')
 
+  // Shapes and the highlighter draw, save and erase like the pen.
+  await number.fill('2')
+  await number.press('Enter')
+  await until(async () => (await topOf(2)) < 100, 'page 2')
+  const marks = () => page.locator('[data-page="1"] svg path').count()
+  await button('Rectangle (R)').click()
+  await drag([[400, 340], [560, 440]])
+  await page.keyboard.press('c')
+  await drag([[620, 340], [780, 440]])
+  await page.mouse.click(900, 600)
+  assert.equal(await marks(), 2, 'a click without dragging leaves no shape')
+  await button('Highlighter (L)').click()
+  await drag([[390, 262], [845, 262]])
+  assert.equal(await marks(), 3)
+  await shot('10-shapes-dark')
+  await button('Save').click()
+  await button('Save to original').click()
+  await page.getByText('Unsaved drawings').waitFor({ state: 'detached' })
+  assert.equal(await annotations('midterm (notes).pdf'), 5)
+  await reopen()
+  await number.fill('2')
+  await number.press('Enter')
+  await until(async () => (await marks()) === 3, 'shapes are still editable')
+  await button('Eraser (E)').click()
+  await drag([[480, 390], [490, 395]])
+  assert.equal(await marks(), 3, 'erasing inside a rectangle leaves it')
+  await drag([[380, 390], [420, 390]])
+  assert.equal(await marks(), 2)
+  await page.keyboard.press('Control+z')
+  assert.equal(await marks(), 3)
+  await button('Switch to light mode').click()
+  await shot('10-shapes-light')
+  await button('Switch to dark mode').click()
+  await number.fill('1')
+  await number.press('Enter')
+
+  // The sidebar resizes between its limits and remembers its width.
+  const sidebar = async () => Math.round((await page.getByRole('navigation').boundingBox()).width)
+  await drag([[256, 600], [340, 600]])
+  assert.equal(await sidebar(), 340)
+  const overflow = () => page.locator('[data-scroller]').evaluate((el) => el.scrollWidth - el.clientWidth)
+  await until(async () => (await overflow()) === 0, 'the PDF refits next to a wider sidebar')
+  await page.mouse.move(700, 600)
+  await shot('7-resized')
+  await drag([[340, 600], [900, 600]])
+  assert.equal(await sidebar(), 480)
+  await drag([[480, 600], [20, 600]])
+  assert.equal(await sidebar(), 190)
+  assert.equal(await page.evaluate(() => localStorage.getItem('sidebar-width')), '190')
+  await page.getByRole('separator', { name: 'Sidebar width' }).dblclick()
+  assert.equal(await sidebar(), 256)
+
+  // A group collapses, stays collapsed after a reload, and opens again.
+  await page.locator('nav button[aria-expanded=true]').click()
+  await inSidebar('midterm').waitFor({ state: 'detached' })
+  await shot('8-collapsed')
+  await page.reload()
+  await page.locator('nav button[aria-expanded=false]').click()
+  await inSidebar('midterm').waitFor()
+
+  // The group's marker color comes from a palette with white and black.
+  const marker = () => page.locator('[data-marker]').evaluate((el) => getComputedStyle(el).backgroundColor)
+  for (const [name, rgb] of [['Black', 'rgb(0, 0, 0)'], ['White', 'rgb(255, 255, 255)']]) {
+    await button('Edit Leadership and Motivation').click()
+    await page.locator('label', { has: page.getByRole('radio', { name }) }).click()
+    await shot(`9-palette-${name}`)
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await until(async () => (await marker()) === rgb, `${name} marker`)
+    await page.mouse.move(700, 600)
+    await shot(`9-marker-${name}`)
+  }
+
   // A missing file can be reattached or removed.
   await page.evaluate(async () => {
     await (await navigator.storage.getDirectory()).removeEntry('midterm.pdf')
     window.pick = ['other.pdf']
   })
-  await button('midterm').click()
+  await inSidebar('midterm').click()
   await page.getByText('File not found').waitFor()
   await shot('4-missing')
   await button('Reattach').click()
@@ -154,19 +253,58 @@ try {
   await page.locator('[data-page="0"] canvas').waitFor()
   await button('Remove other.pdf from group').click()
   await button('Remove').click()
-  await button('other').waitFor({ state: 'detached' })
+  await inSidebar('other').waitFor({ state: 'detached' })
 
   // Whiteboard saves itself.
-  await button('New whiteboard').click()
+  await inSidebar('New whiteboard').click()
   await page.getByRole('heading', { name: 'Whiteboard 1' }).waitFor()
   await page.getByTestId('draw-layer').waitFor()
+  await button('Pen (P)').click()
   await drag([[400, 300], [500, 200], [600, 350], [750, 250]])
+
+  // Holding Space moves the board, even right after clicking a tool, and letting go returns to the pen.
+  const view = () => page.getByTestId('draw-layer').getAttribute('viewBox')
+  await button('Pen (P)').click()
+  const start = await view()
+  await page.keyboard.down('Space')
+  await page.locator('[aria-label^="Move"][aria-pressed=true]').waitFor()
+  await drag([[700, 500], [800, 560]])
+  await page.keyboard.up('Space')
+  assert.notEqual(await view(), start)
+  assert.equal(await paths(), 1, 'moving draws nothing')
+  await page.locator('[aria-label="Pen (P)"][aria-pressed=true]').waitFor()
+
   await page.waitForTimeout(300)
   await page.reload()
   await page.getByTestId('draw-layer').waitFor()
   assert.equal(await paths(), 1)
   await button('Fit drawing').click()
   await shot('5-whiteboard')
+
+  // Home lists the whiteboards and groups, survives a reload and opens things.
+  const main = page.getByRole('main')
+  await button('Home').click()
+  await main.getByRole('heading', { name: 'Home' }).waitFor()
+  await main.getByRole('button', { name: 'Whiteboard 1' }).locator('path').first().waitFor({ state: 'attached' })
+  await shot('11-home-dark')
+  await button('Switch to light mode').click()
+  await shot('11-home-light')
+  await page.reload()
+  await main.getByRole('heading', { name: 'Home' }).waitFor()
+  await main.getByRole('button', { name: 'midterm (notes)' }).click()
+  await main.getByRole('heading', { name: 'midterm (notes).pdf' }).waitFor()
+  await button('Home').click()
+  await main.getByRole('button', { name: 'Whiteboard 1' }).click()
+  await main.getByRole('heading', { name: 'Whiteboard 1' }).waitFor()
+
+  // Browsers without file access explain themselves instead of showing a dead button.
+  await page.addInitScript(() => delete window.showOpenFilePicker)
+  await page.addInitScript(() => delete Window.prototype.showOpenFilePicker)
+  await page.reload()
+  await inSidebar('Add PDFs to Leadership and Motivation').click()
+  await page.getByRole('dialog').getByText('Open this site in Chrome or Edge').waitFor()
+  await shot('6-unsupported')
+  await button('Got it').click()
 
   assert.deepEqual(errors, [])
   console.log('All browser checks passed')
