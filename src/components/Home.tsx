@@ -19,7 +19,7 @@ type Props = {
 export function Home({ library, select, addBoard, addFiles, notice }: Props) {
   return (
     <div className="sheet flex-1 overflow-y-auto bg-desk [scrollbar-gutter:stable]">
-      <div className="mx-auto flex min-h-full max-w-5xl flex-col space-y-10 p-8">
+      <div className="flex min-h-full flex-col space-y-8 p-6">
         {notice}
         <section aria-labelledby="home-boards">
           <h2 id="home-boards" className="mb-3 text-lg font-bold">
@@ -59,7 +59,7 @@ export function Home({ library, select, addBoard, addFiles, notice }: Props) {
           {library.groups.length === 0 && (
             <p className="text-muted">Create a group in the sidebar, then add PDFs and books to it with +.</p>
           )}
-          <div className="space-y-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(30rem,100%),1fr))] gap-4">
             {childrenOf(library.groups).map((group) => (
               <div key={group.id} className="rounded-lg border border-line bg-panel p-3">
                 <GroupSection group={group} groups={library.groups} select={select} addFiles={addFiles} />
