@@ -12,7 +12,9 @@
   --toolbar: #fafafa;
   --line: #cfcfcf;
   --edge: #d6d6d6;
-  --title: #e2e2e2;
+  --title-1: #d9d9d9;
+  --title-2: #e3e3e3;
+  --title-3: #ebebeb;
   --scroll: #a8a8a8;
   --text: #1a1a1a;
   --muted: #5e5e5e;
@@ -29,7 +31,9 @@
   --toolbar: #000000;
   --line: #333333;
   --edge: #262626;
-  --title: #1f1f1f;
+  --title-1: #2e2e2e;
+  --title-2: #212121;
+  --title-3: #1a1a1a;
   --scroll: #4a4a4a;
   --text: #f0f0f0;
   --muted: #a6a6a6;
@@ -100,6 +104,17 @@
 }
 .dark-paper .highlights {
   mix-blend-mode: normal;
+}
+
+/* Group titles get quieter the deeper a group is. */
+[data-group] {
+  --title: var(--title-1);
+}
+[data-group] [data-group] {
+  --title: var(--title-2);
+}
+[data-group] [data-group] [data-group] {
+  --title: var(--title-3);
 }
 
 /* Where a dragged item will land. */

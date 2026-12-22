@@ -73,7 +73,7 @@ export function Sidebar(p: Props) {
     const naming = editing === NEW_GROUP + group.id
     const hasInner = groups.some((g) => g.parent === group.id)
     return (
-      <section key={group.id} aria-label={group.name} className="relative pt-2" {...reorder.slot(list, group.id)}>
+      <section key={group.id} data-group aria-label={group.name} className="relative pt-2" {...reorder.slot(list, group.id)}>
         <div className="group relative flex items-start rounded-md bg-title" {...reorder.grip(list, group.id, ids)}>
           <h2 className="min-w-0 flex-1 text-[15px] leading-tight font-bold">
             <button

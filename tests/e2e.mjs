@@ -483,6 +483,10 @@ try {
   await page.getByRole('main').getByRole('region', { name: 'labs' }).first().waitFor()
   await shot('18-home-nested')
 
+  // Each level has its own title color.
+  const tone = (name) => toggle(name).evaluate((el) => getComputedStyle(el.closest('.bg-title')).backgroundColor)
+  assert.equal(new Set([await tone('Statistics'), await tone('labs'), await tone('lab 1')]).size, 3)
+
   // Removing an inner group keeps its subfolder away. A subfolder deleted on disk takes its group along.
   await toggle('exams').hover()
   await inSidebar('Edit exams').click()

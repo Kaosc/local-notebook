@@ -76,7 +76,7 @@ type GroupSectionProps = Pick<Props, 'select' | 'addFiles'> & { group: Group; gr
 function GroupSection({ group, groups, select, addFiles }: GroupSectionProps) {
   const inner = childrenOf(groups, group.id)
   return (
-    <section aria-label={group.name}>
+    <section data-group aria-label={group.name}>
       <div className="flex items-center gap-2 rounded-md bg-title pl-3">
         <h3 className="mr-auto min-w-0 truncate font-bold">{group.name}</h3>
         <IconButton label={`Add PDFs to ${group.name}`} onClick={() => addFiles(group.id)}>
