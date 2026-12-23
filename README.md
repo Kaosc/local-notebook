@@ -86,3 +86,6 @@ Copy-protected books, such as most Kindle purchases, do not open.
 - Firefox and Safari do not work, because they cannot save to files on your PC.
 - Your groups, whiteboards and unsaved changes are kept in this browser. They do not follow you to another PC, and clearing the site's data deletes them. The files themselves stay on your disk.
 - After you reopen the browser, it may ask for permission to open your files again.
+
+# Author
+Made with ❤️ by Kaosc and Claude
