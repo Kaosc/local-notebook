@@ -78,7 +78,10 @@ export const hasDraft = async (id: string) => (await get(`draft:${id}`)) !== und
 export const setDraft = (id: string, draft: Draft | TextDraft) => set(`draft:${id}`, draft)
 export const deleteDraft = (id: string) => del(`draft:${id}`)
 
-/** Where the user stopped reading: an EPUB CFI for a book, how far down for a text. */
+/**
+ * Where the user stopped reading. Each kind of file has its own format: a CFI for a book, how far down for a
+ * text, the page and how far down it for a PDF, and the page or sheet and the distance into it for Office files.
+ */
 export const getPlace = (id: string) => get<string>(`place:${id}`)
 export const setPlace = (id: string, place: string) => set(`place:${id}`, place)
 

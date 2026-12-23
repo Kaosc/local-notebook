@@ -136,25 +136,43 @@ function OfficeViewer({ file, dark, toggleDark, paperDark, togglePaper, loaded }
       },
     }
     const onPage = (page: number, count: number) => {
-      if (!current) return
-      setPages({ page, count })
-      if (viewer.current) setPlace(file.id, String(page)).catch(console.error)
+      if (current) setPages({ page, count })
     }
+    // The page or sheet, and the distance into it at a zoom of 1.
+    let timer = 0
+    const savePlace = (...place: number[]) => {
+      if (!viewer.current) return // still opening
+      clearTimeout(timer)
+      timer = window.setTimeout(() => setPlace(file.id, place.join(' ')).catch(console.error), 200)
+    }
+    const onScroll = (e: Event) => {
+      const top = (e.target as HTMLElement).getBoundingClientRect().top
+      const sheets = [...area.querySelectorAll<HTMLElement>('[data-ooxml-selection-surface]')]
+      const page = sheets.find((s) => s.getBoundingClientRect().bottom > top)
+      if (!page || !shown) return
+      const at = Number(page.dataset.pageIndex ?? page.dataset.slideIndex)
+      savePlace(at, (top - page.getBoundingClientRect().top) / shown.getScale())
+    }
+    if (loaded.kind !== 'excel') area.addEventListener('scroll', onScroll, { capture: true, passive: true })
     const paged = { ...shared, enableTextSelection: true, gap: 16, pageShadow: false as const }
 
     const show = async () => {
-      const at = Number(loaded.place) || 0
+      const [at = 0, down = 0, right = 0] = loaded.place.split(' ').map((n) => Number(n) || 0)
       const start = opensWith.current
       if (loaded.kind === 'excel') {
         const { XlsxViewer } = await import('@silurus/ooxml/xlsx')
         if (!current) return
+        const saveSheet = () => {
+          if (!viewer.current) return // still opening
+          const { x, y } = sheets.getViewportOffset()
+          savePlace(sheets.sheetIndex, y / sheets.getScale(), x / sheets.getScale())
+        }
         const sheets = XlsxViewer.fromWorkbook(area, loaded.source, {
           ...shared,
           showZoomSlider: false,
           selectionColor: '#5e5e5e',
-          onSheetChange: (sheet) => {
-            if (current && viewer.current) setPlace(file.id, String(sheet)).catch(console.error)
-          },
+          onSheetChange: saveSheet,
+          onViewportChange: saveSheet,
         })
         shown = sheets
         await sheets.goToSheet(Math.min(at, sheets.sheetCount - 1))
@@ -175,6 +193,13 @@ function OfficeViewer({ file, dark, toggleDark, paperDark, togglePaper, loaded }
       else shown.setScale(start)
       if ('scrollToPage' in shown) shown.scrollToPage(at)
       else if ('scrollToSlide' in shown) shown.scrollToSlide(at)
+      if ('setViewportOffset' in shown) {
+        await shown.setViewportOffset({ x: right * shown.getScale(), y: down * shown.getScale() })
+      } else {
+        const scroller = [...area.querySelectorAll('div')].find((el) => getComputedStyle(el).overflowY === 'auto')
+        scroller?.scrollBy(0, down * shown.getScale())
+      }
+      if (!current) return
       setZoom(shown.getScale())
       viewer.current = shown
     }
@@ -187,6 +212,7 @@ function OfficeViewer({ file, dark, toggleDark, paperDark, togglePaper, loaded }
       current = false
       viewer.current = null
       area.removeEventListener('wheel', onWheel, { capture: true })
+      area.removeEventListener('scroll', onScroll, { capture: true })
       shown?.destroy()
       area.replaceChildren()
     }

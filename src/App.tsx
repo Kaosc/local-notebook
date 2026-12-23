@@ -20,9 +20,11 @@ import {
   deleteFileData,
   deleteFolder,
   getHandle,
+  getPlace,
   readLibrary,
   setFolder,
   setHandle,
+  setPlace,
   useLibrary,
   type FileLink,
   type Group,
@@ -98,8 +100,11 @@ export function App() {
     return id
   }
 
-  /** Links files to a group and opens the first. A file that is already there is opened, not added twice. */
-  const linkFiles = async (groupId: string, handles: FileSystemFileHandle[], dark?: boolean) => {
+  /**
+   * Links files to a group and opens the first. A file that is already there is opened, not added twice.
+   * A copy of `original` opens at the same place and with the same light or dark setting.
+   */
+  const linkFiles = async (groupId: string, handles: FileSystemFileHandle[], original?: FileLink) => {
     const first = await withFilesLocked(async () => {
       const group = (await readLibrary()).groups.find((g) => g.id === groupId)
       if (!group) return
@@ -111,7 +116,9 @@ export function App() {
         for (const k of known) if (await k.handle?.isSameEntry(handle)) id = k.file.id
         if (!id) {
           id = crypto.randomUUID()
-          added.push({ id, name: handle.name, dark })
+          added.push({ id, name: handle.name, dark: original?.dark })
+          const place = original && (await getPlace(original.id))
+          if (place) await setPlace(id, place)
         }
         await setHandle(id, handle)
         first ??= id
@@ -214,7 +221,7 @@ export function App() {
       onReattach: () => reattach(file.id),
       onRemove: () => askRemoveFile(file.id),
     }
-    const onCopySaved = (handle: FileSystemFileHandle) => linkFiles(group.id, [handle], file.dark)
+    const onCopySaved = (handle: FileSystemFileHandle) => linkFiles(group.id, [handle], file)
     content = isBook(file.name) ? (
       <BookDocument key={file.id} {...props} />
     ) : officeKind(file.name) ? (

@@ -51,7 +51,6 @@ Copy-protected books, such as most Kindle purchases, do not open, and neither do
 
 - Turn pages with the arrow keys, Space or the mouse wheel.
 - Jump to a chapter from the contents and change the text size.
-- Each book reopens where you stopped.
 
 ### Markdown files
 
@@ -72,6 +71,7 @@ Copy-protected books, such as most Kindle purchases, do not open, and neither do
 ### Picks up where you left off
 
 - Refresh or come back later, and the last thing you had open is there.
+- Every document reopens at the spot where you left it.
 - Hide or resize the sidebar when you want more room.
 
 ## Shortcuts

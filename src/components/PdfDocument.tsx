@@ -2,7 +2,7 @@ import { MoveHorizontal, Scan } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { extractStrokes, transformStroke, writeStrokes, type PageStrokes } from '../lib/pdf-ink'
 import { openPdf, type OpenPdf } from '../lib/pdfjs'
-import { deleteDraft, getDraft, setDraft } from '../lib/store'
+import { deleteDraft, getDraft, getPlace, setDraft, setPlace } from '../lib/store'
 import type { Stroke } from '../lib/strokes'
 import { useHistory } from '../lib/use-history'
 import { useSaved } from '../lib/use-saved'
@@ -27,6 +27,8 @@ type Loaded = {
   strokes: PageStrokes
   hasDraft: boolean
   lastModified: number
+  /** The page at the top of the view, counted from 0, and how far down it: 9.5 is halfway down page 10. */
+  place: number
 }
 
 async function load(id: string, file: File, handle: FileSystemFileHandle): Promise<Loaded> {
@@ -36,7 +38,7 @@ async function load(id: string, file: File, handle: FileSystemFileHandle): Promi
   for (const [page, list] of Object.entries(own.strokes)) {
     strokes[+page] = list.map((s) => transformStroke(s, pdf.pages[+page].matrix))
   }
-  const draft = await getDraft(id)
+  const [draft, place] = await Promise.all([getDraft(id), getPlace(id)])
   if (draft && draft.lastModified !== file.lastModified) {
     // The file changed elsewhere since the draft was made, so keep the drawings from both.
     for (const [page, list] of Object.entries(draft.strokes)) {
@@ -45,7 +47,14 @@ async function load(id: string, file: File, handle: FileSystemFileHandle): Promi
     }
     draft.strokes = { ...strokes, ...draft.strokes }
   }
-  return { handle, pdf, strokes: draft?.strokes ?? strokes, hasDraft: !!draft, lastModified: file.lastModified }
+  return {
+    handle,
+    pdf,
+    strokes: draft?.strokes ?? strokes,
+    hasDraft: !!draft,
+    lastModified: file.lastModified,
+    place: Math.min(Number(place) || 0, pdf.pages.length - 0.001), // the file can have fewer pages now
+  }
 }
 const close = (loaded: Loaded) => loaded.pdf.close()
 
@@ -112,14 +121,16 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
     const el = scroller.current!
     const a = anchor.current
     if (!a) {
-      // Just opened: a page wider than the view starts in the middle.
+      // Just opened: go back to where the user was. A page wider than the view starts in the middle.
+      const target = el.querySelector<HTMLElement>(`[data-page="${Math.floor(loaded.place)}"]`)!
+      el.scrollTop = target.offsetTop - PADDING + (loaded.place % 1) * target.offsetHeight
       el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
       return
     }
     el.scrollLeft = (el.scrollLeft + a.x) * a.ratio - a.x
     el.scrollTop = (el.scrollTop + a.y) * a.ratio - a.y
     anchor.current = null
-  }, [zoom])
+  }, [zoom, loaded])
 
   // Where the last jump landed. Near the end the page cannot reach the top, so remember which one was asked for.
   const landed = useRef<number | null>(null)
@@ -146,11 +157,10 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
   const opensWith = useRef(zoomChoice)
   useLayoutEffect(() => {
     if (opensWith.current === 'width') fitWidth()
-    else if (opensWith.current === 'page') fitPage(0)
+    else if (opensWith.current === 'page') fitPage(Math.floor(loaded.place))
     else setZoom(opensWith.current)
     anchor.current = null
-    scroller.current!.scrollTop = 0
-  }, [fitWidth, fitPage, setZoom])
+  }, [fitWidth, fitPage, setZoom, loaded])
 
   const showWholePage = () => {
     fitPage(page)
@@ -176,12 +186,22 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
     return () => el.removeEventListener('wheel', onWheel)
   }, [setZoom])
 
+  const timer = useRef(0)
+  const savePlace = (el: HTMLElement, all: HTMLElement[]) => {
+    const at = Math.max(0, all.findLastIndex((p) => p.offsetTop - PADDING <= el.scrollTop))
+    const down = (el.scrollTop - all[at].offsetTop + PADDING) / all[at].offsetHeight
+    const place = at + Math.min(0.999, Math.max(0, down))
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setPlace(file.id, String(place)).catch(console.error), 200)
+  }
+
   const trackPage = () => {
     const el = scroller.current!
+    const all = [...el.querySelectorAll<HTMLElement>('[data-page]')]
+    savePlace(el, all)
     if (landed.current !== null && Math.abs(el.scrollTop - landed.current) < 1) return
     landed.current = null
     const middle = el.scrollTop + el.clientHeight / 2
-    const all = [...el.querySelectorAll<HTMLElement>('[data-page]')]
     const at = all.findIndex((p) => p.offsetTop + p.offsetHeight >= middle)
     setPage(at === -1 ? all.length - 1 : at)
   }

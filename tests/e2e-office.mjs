@@ -41,11 +41,22 @@ try {
   await until(async () => (await number.inputValue()) === '4', 'the next page')
   await page.waitForTimeout(300)
 
-  // The page and the zoom are still there after a refresh, and slides share the zoom choice.
+  // The exact spot and the zoom are still there after a refresh, and slides share the zoom choice.
+  const spot = () =>
+    page.locator('[data-page-index="3"]').first().evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return (document.querySelector('[data-office]').getBoundingClientRect().top - box.top) / box.height
+    })
+  await page.mouse.move(760, 450)
+  await page.mouse.wheel(0, 200)
+  await page.waitForTimeout(500)
+  const left = await spot()
+  assert.ok(left > 0.1)
   await page.reload()
   await opened('report.docx')
   await until(async () => (await number.inputValue()) === '4', 'back on page 4')
   assert.ok(Math.abs((await zoom()) - whole) <= 2)
+  await until(async () => Math.abs((await spot()) - left) < 0.02, 'back at the same spot')
 
   // PowerPoint, light and dark.
   await inSidebar('slides').click()
@@ -90,6 +101,18 @@ try {
   await until(async () => (await zoom()) > 100, 'the sheet zoom is kept')
   await page.waitForTimeout(300)
   await shot('o5-second-sheet')
+
+  // So is how far a sheet was scrolled.
+  await main.getByText('Grades', { exact: true }).click()
+  await page.mouse.move(700, 400)
+  await page.mouse.wheel(0, 600)
+  await page.waitForTimeout(600)
+  const picture = () => page.locator('[data-office] canvas').first().evaluate((c) => c.toDataURL())
+  const scrolled = await picture()
+  await shot('o6-scrolled-sheet')
+  await page.reload()
+  await opened('old.xls')
+  await until(async () => (await picture()) === scrolled, 'the sheet is scrolled to the same rows')
 
   // Files that cannot be shown say why.
   await inSidebar('locked').click()

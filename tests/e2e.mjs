@@ -166,6 +166,42 @@ try {
     if (await button('Open file').isVisible()) await button('Open file').click()
     await canvas.waitFor()
   }
+  // Each PDF opens where it was left, after a refresh and after switching files, at any zoom.
+  const spot = () =>
+    page.locator('[data-scroller]').evaluate((el) => {
+      const p = el.querySelector('[data-page="1"]')
+      return (el.scrollTop - p.offsetTop) / p.offsetHeight
+    })
+  const readTo = async (down) => {
+    await page.locator('[data-scroller]').evaluate((el, down) => {
+      const p = el.querySelector('[data-page="1"]')
+      el.scrollTop = p.offsetTop + down * p.offsetHeight
+    }, down)
+    await page.waitForTimeout(400)
+  }
+  const reopens = async (down, what) => {
+    await page.locator('[data-page="1"] canvas').waitFor()
+    await until(async () => Math.abs((await spot()) - down) < 0.02, what)
+    assert.equal(await number.inputValue(), '2')
+  }
+  const opened = await page.getByRole('main').getByRole('heading').innerText()
+  for (const zoom of ['Fit width', 'Fit page', 'Zoom in']) {
+    await button(zoom).click()
+    await readTo(0.3)
+    await page.reload()
+    await page.locator('[data-page="1"]').or(button('Open file')).first().waitFor()
+    if (await button('Open file').isVisible()) await button('Open file').click()
+    await reopens(0.3, `back at the same spot after a refresh, ${zoom}`)
+  }
+  await inSidebar(opened === 'midterm.pdf' ? 'other' : 'midterm').click()
+  await page.getByRole('heading', { name: opened }).waitFor({ state: 'detached' })
+  await page.locator('[data-page="0"] canvas').waitFor()
+  assert.equal(await page.locator('[data-scroller]').evaluate((el) => el.scrollTop), 0, 'the other PDF has its own place')
+  await inSidebar(opened.replace('.pdf', '')).click()
+  await page.getByRole('heading', { name: opened }).waitFor()
+  await reopens(0.3, 'back at the same spot after switching files')
+  await readTo(-2)
+  await button('Fit width').click()
   for (let i = 0; i < 3; i++) await button('Zoom in').click()
   const chosen = await zoomed()
   const large = await width()
