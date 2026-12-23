@@ -21,7 +21,7 @@ type Problem = 'permission' | 'missing' | 'unreadable'
 const PROBLEMS: Record<Problem, { title: string; text: string }> = {
   permission: {
     title: 'Allow access to this file',
-    text: 'The browser asks again after a restart. Your file and drawings are safe.',
+    text: 'The browser asks again after a restart. Your file and your changes are safe.',
   },
   missing: {
     title: 'File not found',

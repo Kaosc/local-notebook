@@ -12,7 +12,7 @@ export function useSpaceHeld() {
     const onDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab') tabbing = true
       if (e.code !== 'Space' || tabbing) return
-      if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || document.querySelector('dialog[open]')) return
       e.preventDefault() // no scrolling, and no pressing the last clicked button
       setHeld(true)
     }

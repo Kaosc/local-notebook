@@ -1,7 +1,7 @@
 {
   "name": "Local Notebook",
   "short_name": "Notebook",
-  "description": "Keep PDFs and ebooks in groups, draw on the PDFs and save, all in the browser",
+  "description": "Keep PDFs, ebooks and Markdown files in groups, draw, edit and save, all in the browser",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

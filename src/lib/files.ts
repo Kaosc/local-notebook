@@ -4,21 +4,24 @@ export const isBrave = 'brave' in navigator
 
 const FILE_TYPES = [
   {
-    description: 'PDFs and books',
+    description: 'PDFs, books and Markdown',
     accept: {
       'application/pdf': ['.pdf' as const],
       'application/epub+zip': ['.epub' as const],
       'application/x-mobipocket-ebook': ['.mobi' as const],
       'application/vnd.amazon.ebook': ['.azw' as const, '.azw3' as const],
+      'text/markdown': ['.md' as const, '.markdown' as const],
     },
   },
 ]
-const EXTENSION = /\.(pdf|epub|mobi|azw3?)$/i
+const EXTENSION = /\.(pdf|epub|mobi|azw3?|md|markdown)$/i
 export const canOpen = (name: string) => EXTENSION.test(name)
-export const isBook = (name: string) => canOpen(name) && !/\.pdf$/i.test(name)
+export const isBook = (name: string) => /\.(epub|mobi|azw3?)$/i.test(name)
+export const isMarkdown = (name: string) => /\.(md|markdown)$/i.test(name)
 export const titleOf = (name: string) => name.replace(EXTENSION, '')
 
 const PDF_TYPES = [{ description: 'PDF files', accept: { 'application/pdf': ['.pdf' as const] } }]
+const MARKDOWN_TYPES = [{ description: 'Markdown files', accept: { 'text/markdown': ['.md' as const, '.markdown' as const] } }]
 
 const isCancel = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
@@ -45,7 +48,8 @@ export async function pickFolder() {
 /** Returns null when the user cancels. */
 export async function pickCopyTarget(original: FileSystemFileHandle, name: string) {
   try {
-    return await window.showSaveFilePicker({ suggestedName: name, startIn: original, types: PDF_TYPES })
+    const types = isMarkdown(name) ? MARKDOWN_TYPES : PDF_TYPES
+    return await window.showSaveFilePicker({ suggestedName: name, startIn: original, types })
   } catch (error) {
     if (isCancel(error)) return null
     throw error

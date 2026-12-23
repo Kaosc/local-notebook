@@ -5,11 +5,12 @@ import { GroupDialog, type GroupEdit } from './components/GroupDialog'
 import { Header, OpenSidebar } from './components/Header'
 import { PdfDocument } from './components/PdfDocument'
 import { Home } from './components/Home'
+import { MarkdownDocument } from './components/MarkdownDocument'
 import { ResizeHandle } from './components/ResizeHandle'
 import { Sidebar, type Selection } from './components/Sidebar'
 import { Button, Dialog } from './components/ui'
 import { Whiteboard } from './components/Whiteboard'
-import { canLinkFiles, isBook, isBrave, pickFiles } from './lib/files'
+import { canLinkFiles, isBook, isBrave, isMarkdown, pickFiles } from './lib/files'
 import { useFolderSync, withFilesLocked } from './lib/folder-sync'
 import { mapGroup, moveGroup, moveNextTo, removeFile, removeGroup, unlinkFolder, withInner } from './lib/groups'
 import {
@@ -173,7 +174,7 @@ export function App() {
   const askRemoveFile = (id: string) =>
     setConfirm({
       title: 'Remove this file from the group?',
-      text: 'The file stays on your PC. Drawings you have not saved to it are lost.',
+      text: 'The file stays on your PC. Changes you have not saved to it are lost.',
       action: 'Remove',
       run: async () => {
         await change((l) => removeFile(l, id))
@@ -198,15 +199,18 @@ export function App() {
       onReattach: () => reattach(file.id),
       onRemove: () => askRemoveFile(file.id),
     }
+    const onCopySaved = (handle: FileSystemFileHandle) => linkFiles(group.id, [handle], file.dark)
     content = isBook(file.name) ? (
       <BookDocument key={file.id} {...props} />
+    ) : isMarkdown(file.name) ? (
+      <MarkdownDocument key={file.id} {...props} onCopySaved={onCopySaved} />
     ) : (
       <PdfDocument
         key={file.id}
         {...props}
         pen={activePen}
         setPen={setPen}
-        onCopySaved={(handle) => linkFiles(group.id, [handle], file.dark)}
+        onCopySaved={onCopySaved}
       />
     )
   } else if (board) {

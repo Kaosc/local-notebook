@@ -1,6 +1,5 @@
-import { Copy, MoveHorizontal, Save, Scan } from 'lucide-react'
+import { MoveHorizontal, Scan } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { allow, pickCopyTarget, writeFile } from '../lib/files'
 import { extractStrokes, transformStroke, writeStrokes, type PageStrokes } from '../lib/pdf-ink'
 import { openPdf, type OpenPdf } from '../lib/pdfjs'
 import { deleteDraft, getDraft, setDraft } from '../lib/store'
@@ -12,8 +11,8 @@ import { Header } from './Header'
 import { OpenFile, type DocumentProps } from './OpenFile'
 import { PageNumber } from './PageNumber'
 import { PdfPage } from './PdfPage'
+import { SaveButton } from './SaveButton'
 import { Toolbar } from './Toolbar'
-import { Button, Dialog } from './ui'
 
 type Drawing = {
   pen: Pen
@@ -72,8 +71,6 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
   const [zoom, setZoomState] = useState(1)
   const [zoomChoice, setZoomChoice] = useSaved<ZoomChoice>('pdf-zoom', 'width')
   const [page, setPage] = useState(0)
-  const [saving, setSaving] = useState<'closed' | 'open' | 'busy'>('closed')
-  const [error, setError] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
   const lastModified = useRef(loaded.lastModified)
   const dirty = strokes !== saved
@@ -189,65 +186,10 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
     setPage(at === -1 ? all.length - 1 : at)
   }
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return
-      e.preventDefault()
-      setSaving((s) => (s === 'closed' ? 'open' : s))
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
   /** Reads the file again first, so changes made to it in another app are kept. */
   const buildPdf = async () => {
     const current = new Uint8Array(await (await loaded.handle.getFile()).arrayBuffer())
     return writeStrokes(current, strokes, pages.map((p) => p.matrix))
-  }
-
-  const save = async (work: () => Promise<boolean>) => {
-    setSaving('busy')
-    setError('')
-    try {
-      setSaving((await work()) ? 'closed' : 'open')
-    } catch (e) {
-      console.error(e)
-      const missing = e instanceof DOMException && e.name === 'NotFoundError'
-      const locked = e instanceof DOMException && e.name === 'NoModificationAllowedError'
-      setError(
-        missing
-          ? 'The original file is no longer there. Open it again from the sidebar to reattach it. Your drawings are kept.'
-          : locked
-            ? 'Another program is using this file. Close it there and save again.'
-            : e instanceof Error
-              ? e.message
-              : 'The file could not be saved.',
-      )
-      setSaving('open')
-    }
-  }
-
-  const saveOriginal = async () => {
-    if (!(await allow(loaded.handle, 'readwrite'))) {
-      setError('The browser needs your permission to change this file.')
-      return false
-    }
-    await writeFile(loaded.handle, await buildPdf())
-    lastModified.current = (await loaded.handle.getFile()).lastModified
-    setSaved(strokes)
-    return true
-  }
-
-  const saveCopy = async () => {
-    const target = await pickCopyTarget(loaded.handle, file.name.replace(/\.pdf$/i, '') + ' (notes).pdf')
-    if (!target) return false
-    if (await target.isSameEntry(loaded.handle)) return saveOriginal()
-    await writeFile(target, await buildPdf())
-    // The drawings now live in the copy. The original stays as it was.
-    setSaved(strokes)
-    await deleteDraft(file.id)
-    await onCopySaved(target)
-    return true
   }
 
   return (
@@ -268,9 +210,22 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
           ],
         }}
       >
-        <Button look="main" className="ml-2" onClick={() => setSaving('open')}>
-          <Save size={17} /> Save
-        </Button>
+        <SaveButton
+          title="Save drawings"
+          handle={loaded.handle}
+          copyName={file.name.replace(/\.pdf$/i, '') + ' (notes).pdf'}
+          build={buildPdf}
+          onSaved={(at) => {
+            lastModified.current = at
+            setSaved(strokes)
+          }}
+          onCopySaved={async (target) => {
+            // The drawings now live in the copy. The original stays as it was.
+            setSaved(strokes)
+            await deleteDraft(file.id)
+            await onCopySaved(target)
+          }}
+        />
       </Header>
       <div className="flex min-h-0 flex-1 gap-1.5">
         <div ref={scroller} data-scroller onScroll={trackPage} className="sheet relative min-w-0 flex-1 overflow-auto bg-desk [scrollbar-gutter:stable]">
@@ -292,21 +247,6 @@ function PdfEditor({ file, pen, setPen, dark, toggleDark, paperDark, togglePaper
         </div>
         <Toolbar pen={pen} setPen={setPen} {...history} />
       </div>
-      {saving !== 'closed' && (
-        <Dialog title="Save drawings" onClose={() => saving !== 'busy' && (setSaving('closed'), setError(''))}>
-          <div className="grid gap-2">
-            <Button look="main" disabled={saving === 'busy'} onClick={() => save(saveOriginal)}>
-              <Save size={17} /> Save to original
-            </Button>
-            <Button disabled={saving === 'busy'} onClick={() => save(saveCopy)}>
-              <Copy size={17} /> Save a copy
-            </Button>
-          </div>
-          <p role={error ? 'alert' : undefined} className={`mt-3 text-sm ${error ? 'text-danger' : 'text-muted'}`}>
-            {error || 'A copy is added to the same group and leaves the original unchanged.'}
-          </p>
-        </Dialog>
-      )}
     </section>
   )
 }

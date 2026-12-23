@@ -57,7 +57,7 @@ export function Home({ library, select, addBoard, addFiles, notice }: Props) {
             Groups
           </h2>
           {library.groups.length === 0 && (
-            <p className="text-muted">Create a group in the sidebar, then add PDFs and books to it with +.</p>
+            <p className="text-muted">Create a group in the sidebar, then add PDFs, books and Markdown files to it with +.</p>
           )}
           <div className="space-y-4">
             {childrenOf(library.groups).map((group) => (

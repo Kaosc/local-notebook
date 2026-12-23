@@ -3,9 +3,9 @@ import { canOpen } from './files'
 import { childrenOf, folderKey } from './groups'
 import {
   deleteFileData,
-  getDraft,
   getFolder,
   getHandle,
+  hasDraft,
   readLibrary,
   setHandle,
   type ChangeLibrary,
@@ -22,7 +22,7 @@ export type FolderState = 'ok' | 'permission' | 'missing'
 export const withFilesLocked = <T>(work: () => Promise<T>): Promise<T> =>
   navigator.locks.request('local-notebook-files', work) as Promise<T>
 
-/** What a folder holds. A subfolder is null when it cannot be read, and left out when there is no PDF or book anywhere in it. */
+/** What a folder holds. A subfolder is null when it cannot be read, and left out when there is nothing to open anywhere in it. */
 type Tree = { files: FileSystemFileHandle[]; folders: Map<string, Tree | null> }
 
 const EMPTY_TREE: Tree = { files: [], folders: new Map() }
@@ -34,7 +34,7 @@ async function scan(folder: FileSystemDirectoryHandle): Promise<Tree> {
   const files: FileSystemFileHandle[] = []
   const inner: FileSystemDirectoryHandle[] = []
   for await (const entry of folder.values()) {
-    if (entry.name.startsWith('.')) continue
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue // thousands of readme files
     if (entry.kind === 'directory') inner.push(entry)
     else if (canOpen(entry.name)) files.push(entry)
   }
@@ -75,8 +75,8 @@ async function planGroup(plan: Plan, groups: Group[], group: Group, folder: Fold
   for (const file of group.files) {
     if (found.has(file.id)) {
       if (!file.fromFolder) plan.foundFiles.add(file.id)
-    } else if (file.fromFolder && file.id !== openId && !(await getDraft(file.id))) {
-      // Files taken out of the folder leave the group, except an open one or one with unsaved drawings.
+    } else if (file.fromFolder && file.id !== openId && !(await hasDraft(file.id))) {
+      // Files taken out of the folder leave the group, except an open one or one with unsaved changes.
       plan.goneFiles.add(file.id)
     }
   }

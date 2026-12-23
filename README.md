@@ -1,6 +1,6 @@
 # Local Notebook
 
-A simple notebook for your documents that runs in the browser. Keep PDFs and ebooks together in groups, draw and highlight on the PDFs, and sketch on whiteboards.
+A simple notebook for your documents that runs in the browser. Keep PDFs, ebooks and Markdown files together in groups, draw and highlight on the PDFs, and sketch on whiteboards.
 
 **[Open the app](https://kaosc.github.io/local-notebook/)** in Chrome or Edge on a computer. There is nothing to install and no account to make.
 
@@ -8,9 +8,10 @@ Your files stay on your PC. The app links to them where they are and never uploa
 
 ## What it opens
 
-| | Read | Draw and save |
+| | Read | Change and save |
 | --- | --- | --- |
-| PDF | Yes | Yes |
+| PDF | Yes | Yes, by drawing |
+| Markdown (.md) | Yes | Yes, the text |
 | EPUB, MOBI, AZW3 | Yes | No |
 
 Copy-protected books, such as most Kindle purchases, do not open.
@@ -21,7 +22,7 @@ Copy-protected books, such as most Kindle purchases, do not open.
 
 - Sort your files into groups for anything you like, with groups inside groups if you need them.
 - Press + on a group to add files from your PC.
-- Or link a folder to a group: its PDFs and books appear by themselves, and its subfolders become inner groups. New files show up when you come back to the app.
+- Or link a folder to a group: its PDFs, books and Markdown files appear by themselves, and its subfolders become inner groups. New files show up when you come back to the app.
 - Star the files you use most to keep them under Favorites.
 - Drag groups and favorites into the order you like.
 - If a file was moved or deleted, the app tells you and lets you find it again or remove it.
@@ -40,6 +41,12 @@ Copy-protected books, such as most Kindle purchases, do not open.
 - Jump to a chapter from the contents and change the text size.
 - Each book reopens where you stopped.
 
+### Markdown files
+
+- Shown as a clean page with headings, lists, tables, checkboxes and code.
+- Press Edit to change the text, then save to the original file or to a copy.
+- Pictures are shown only when they are stored inside the file. Others appear as their description.
+
 ### Whiteboards
 
 - As many as you want, with the same drawing tools.
@@ -48,7 +55,7 @@ Copy-protected books, such as most Kindle purchases, do not open.
 ### Light and dark
 
 - Switch the whole app between light and dark.
-- Each PDF and book also has its own switch, handy for files that are already dark. This changes only how a file looks here, never the file itself.
+- Each document also has its own switch, handy for files that are already dark. This changes only how a file looks here, never the file itself.
 
 ### Picks up where you left off
 
@@ -69,7 +76,7 @@ Copy-protected books, such as most Kindle purchases, do not open.
 | E | Eraser |
 | H, or hold Space | Move around |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
-| Ctrl+S | Save the PDF |
+| Ctrl+S | Save a PDF or Markdown file |
 | Ctrl+mouse wheel | Zoom |
 | Arrow keys, Space | Turn the pages of a book |
 | Alt+Up, Alt+Down | Move the selected group or favorite |
@@ -77,5 +84,5 @@ Copy-protected books, such as most Kindle purchases, do not open.
 ## Good to know
 
 - Firefox and Safari do not work, because they cannot save to files on your PC.
-- Your groups, whiteboards and unsaved drawings are kept in this browser. They do not follow you to another PC, and clearing the site's data deletes them. The PDFs and books themselves stay on your disk.
+- Your groups, whiteboards and unsaved changes are kept in this browser. They do not follow you to another PC, and clearing the site's data deletes them. The files themselves stay on your disk.
 - After you reopen the browser, it may ask for permission to open your files again.

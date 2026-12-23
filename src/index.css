@@ -3,7 +3,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
+:root,
+.light {
   color-scheme: light;
   --app: #ececec;
   --desk: #e4e4e4;
