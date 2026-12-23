@@ -6,11 +6,13 @@ import { Header, OpenSidebar } from './components/Header'
 import { PdfDocument } from './components/PdfDocument'
 import { Home } from './components/Home'
 import { MarkdownDocument } from './components/MarkdownDocument'
+import { NewGroupDialog } from './components/NewGroupDialog'
+import { OfficeDocument } from './components/OfficeDocument'
 import { ResizeHandle } from './components/ResizeHandle'
 import { Sidebar, type Selection } from './components/Sidebar'
 import { Button, Dialog } from './components/ui'
 import { Whiteboard } from './components/Whiteboard'
-import { canLinkFiles, isBook, isBrave, isMarkdown, pickFiles } from './lib/files'
+import { canLinkFiles, isBook, isBrave, isMarkdown, officeKind, pickFiles, titleOf } from './lib/files'
 import { useFolderSync, withFilesLocked } from './lib/folder-sync'
 import { mapGroup, moveGroup, moveNextTo, removeFile, removeGroup, unlinkFolder, withInner } from './lib/groups'
 import {
@@ -49,6 +51,7 @@ export function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [editedGroup, setEditedGroup] = useState<string | null>(null)
+  const [newGroup, setNewGroup] = useState<{ parent?: string } | null>(null)
   const [browserHelp, setBrowserHelp] = useState(false)
 
   const { states: folderStates, sync, allowFolder } = useFolderSync(
@@ -81,12 +84,18 @@ export function App() {
     setSelected({ type: 'board', id })
   }
 
-  const addGroup = (name: string, parent?: string) => {
+  /** Adds an empty group and gives its id. */
+  const addGroup = async (name: string, parent?: string) => {
     keepData()
-    change((l) => ({
+    const id = crypto.randomUUID()
+    await change((l) => ({
       ...l,
-      groups: [...l.groups, { id: crypto.randomUUID(), name, parent, files: [] }],
+      groups: [
+        ...(parent ? mapGroup(l.groups, parent, (g) => ({ ...g, collapsed: false })) : l.groups),
+        { id, name, parent, files: [] },
+      ],
     }))
+    return id
   }
 
   /** Links files to a group and opens the first. A file that is already there is opened, not added twice. */
@@ -141,6 +150,12 @@ export function App() {
 
   const addFiles = async (id: string) =>
     canLinkFiles ? linkFiles(id, await pickFiles(true)) : setBrowserHelp(true)
+
+  const groupFromFiles = async (files: FileSystemFileHandle[], parent?: string) =>
+    linkFiles(await addGroup(titleOf(files[0].name), parent), files)
+
+  const groupFromFolder = async (folder: FileSystemDirectoryHandle, parent?: string) =>
+    saveGroup(await addGroup(folder.name, parent), { name: folder.name, folder })
 
   const editFile = (id: string, edit: Partial<FileLink>) =>
     change((l) => ({
@@ -202,6 +217,8 @@ export function App() {
     const onCopySaved = (handle: FileSystemFileHandle) => linkFiles(group.id, [handle], file.dark)
     content = isBook(file.name) ? (
       <BookDocument key={file.id} {...props} />
+    ) : officeKind(file.name) ? (
+      <OfficeDocument key={file.id} {...props} />
     ) : isMarkdown(file.name) ? (
       <MarkdownDocument key={file.id} {...props} onCopySaved={onCopySaved} />
     ) : (
@@ -261,7 +278,7 @@ export function App() {
                 },
               })
             }
-            addGroup={addGroup}
+            newGroup={(parent) => (canLinkFiles ? setNewGroup({ parent }) : setBrowserHelp(true))}
             toggleGroup={(id) =>
               change((l) => ({ ...l, groups: mapGroup(l.groups, id, (g) => ({ ...g, collapsed: !g.collapsed })) }))
             }
@@ -289,6 +306,19 @@ export function App() {
       <OpenSidebar value={sidebarHidden ? () => setSidebarHidden(false) : null}>
         <main className="flex min-w-0 flex-1">{content}</main>
       </OpenSidebar>
+      {newGroup && (
+        <NewGroupDialog
+          onClose={() => setNewGroup(null)}
+          onFiles={(files) => {
+            setNewGroup(null)
+            groupFromFiles(files, newGroup.parent)
+          }}
+          onFolder={(folder) => {
+            setNewGroup(null)
+            groupFromFolder(folder, newGroup.parent)
+          }}
+        />
+      )}
       {edited && (
         <GroupDialog
           group={edited}

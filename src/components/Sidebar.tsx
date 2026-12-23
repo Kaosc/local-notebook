@@ -20,7 +20,8 @@ type Props = {
   addBoard: () => void
   renameBoard: (id: string, name: string) => void
   removeBoard: (id: string) => void
-  addGroup: (name: string, parent?: string) => void
+  /** Asks for the files or the folder that the group is made from. */
+  newGroup: (parent?: string) => void
   moveGroup: (id: string, target: string, after: boolean) => void
   moveFavorite: (id: string, target: string, after: boolean) => void
   toggleFavorite: (id: string) => void
@@ -51,18 +52,6 @@ export function Sidebar(p: Props) {
     />
   )
 
-  const newGroupBox = (parent?: string) =>
-    editing === NEW_GROUP + (parent ?? '') ? (
-      <NameInput
-        initial=""
-        placeholder="Group name"
-        onDone={(name) => {
-          setEditing(null)
-          if (name) p.addGroup(name, parent)
-        }}
-      />
-    ) : null
-
   const groupList = (parent?: string) => {
     const siblings = childrenOf(groups, parent)
     const ids = siblings.map((g) => g.id)
@@ -71,7 +60,6 @@ export function Sidebar(p: Props) {
 
   const groupSection = (group: Group, list: string, ids: string[]) => {
     const open = !group.collapsed
-    const naming = editing === NEW_GROUP + group.id
     const hasInner = groups.some((g) => g.parent === group.id)
     return (
       <section key={group.id} data-group aria-label={group.name} className="relative pt-2" {...reorder.slot(list, group.id)}>
@@ -89,31 +77,25 @@ export function Sidebar(p: Props) {
                 className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`}
               />
               <span className="min-w-0 wrap-break-word">{group.name}</span>
-              {!open && (
-                <span className="ml-auto pl-1 text-sm font-normal text-muted tabular-nums">
-                  {withInner(groups, group.id).reduce((sum, g) => sum + g.files.length, 0)}
-                </span>
-              )}
             </button>
           </h2>
           {/* Lies over the name, so the name gets the full width the rest of the time. */}
-          <div className="absolute top-1 right-9 flex bg-title opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:static pointer-coarse:mt-1 pointer-coarse:opacity-100">
+          <div className="pointer-events-none absolute top-0 right-0 flex h-9 items-center [&_button]:pointer-events-auto rounded-r-md bg-title pl-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:static pointer-coarse:opacity-100">
+            {!open && (
+              <span className="px-1 text-sm text-muted tabular-nums">
+                {withInner(groups, group.id).reduce((sum, g) => sum + g.files.length, 0)}
+              </span>
+            )}
             <SmallButton label={`Edit ${group.name}`} onClick={() => p.editGroup(group.id)}>
               <Pencil size={14} />
             </SmallButton>
-            <SmallButton
-              label={`New group in ${group.name}`}
-              onClick={() => {
-                if (!open) p.toggleGroup(group.id)
-                setEditing(NEW_GROUP + group.id)
-              }}
-            >
+            <SmallButton label={`New group in ${group.name}`} onClick={() => p.newGroup(group.id)}>
               <FolderPlus size={15} />
             </SmallButton>
+            <IconButton label={`Add files to ${group.name}`} onClick={() => p.addFiles(group.id)}>
+              <Plus size={18} />
+            </IconButton>
           </div>
-          <IconButton label={`Add files to ${group.name}`} onClick={() => p.addFiles(group.id)}>
-            <Plus size={18} />
-          </IconButton>
         </div>
         {group.folder && !group.fromFolder && (
           <FolderNotice
@@ -125,12 +107,7 @@ export function Sidebar(p: Props) {
         )}
         {open && (
           <>
-            {(hasInner || naming) && (
-              <div className="ml-3">
-                {groupList(group.id)}
-                {naming && <div className="pt-2">{newGroupBox(group.id)}</div>}
-              </div>
-            )}
+            {hasInner && <div className="ml-3">{groupList(group.id)}</div>}
             {group.files.length > 0 ? (
               <ul className="mt-1">
                 {group.files.map((file) => {
@@ -157,8 +134,7 @@ export function Sidebar(p: Props) {
                 })}
               </ul>
             ) : (
-              !hasInner &&
-              !naming && (
+              !hasInner && (
                 <p className="mt-1 pl-2 text-sm text-muted">
                   {group.folder ? 'Nothing in the folder yet' : 'Press + to add files'}
                 </p>
@@ -177,27 +153,23 @@ export function Sidebar(p: Props) {
       onDragOver={reorder.onDragOver}
       className="sheet flex shrink-0 flex-col overflow-hidden bg-sidebar"
     >
-      <div className="border-b border-edge p-3">
-        <div className="mb-2 flex items-center gap-1">
-          <button
-            type="button"
-            aria-current={p.atHome || undefined}
-            onClick={() => p.select(null)}
-            className={`flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-3 text-sm font-semibold ${p.atHome ? 'bg-line/80' : 'hover:bg-line/40'}`}
-          >
-            <House size={17} /> Home
-          </button>
-          <IconButton label="Hide sidebar" onClick={p.hide}>
-            <PanelLeftClose size={19} />
-          </IconButton>
-        </div>
+      <div className="flex items-center gap-1 border-b border-edge p-3">
         <button
           type="button"
-          onClick={p.addBoard}
-          className="mb-1 flex h-9 w-full items-center gap-2 rounded-md bg-ink px-3 text-sm font-semibold text-on-ink hover:opacity-90"
+          aria-current={p.atHome || undefined}
+          onClick={() => p.select(null)}
+          className={`flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-semibold ${p.atHome ? 'bg-line/80' : 'hover:bg-line/40'}`}
         >
-          <Plus size={17} /> New whiteboard
+          <House size={17} /> Home
         </button>
+        <IconButton label="Hide sidebar" onClick={p.hide}>
+          <PanelLeftClose size={19} />
+        </IconButton>
+      </div>
+
+      <section aria-label="Whiteboards" className="border-b border-edge p-3">
+        <SectionHeader title="Whiteboards" action="New whiteboard" onAction={p.addBoard} />
+        {p.library.boards.length === 0 && <p className="px-2 text-sm text-muted">Press + for a new whiteboard</p>}
         <ul className="max-h-48 overflow-y-auto">
           {p.library.boards.map((board) =>
             editing === board.id ? (
@@ -220,10 +192,10 @@ export function Sidebar(p: Props) {
             ),
           )}
         </ul>
-      </div>
+      </section>
 
       <section aria-label="Favorites" className="border-b border-edge p-3">
-        <h2 className="mb-1 px-2 text-[13px] font-semibold text-muted">Favorites</h2>
+        <SectionHeader title="Favorites" />
         {favorites.length === 0 ? (
           <p className="px-2 text-sm text-muted">Star a file to keep it here</p>
         ) : (
@@ -249,26 +221,33 @@ export function Sidebar(p: Props) {
         )}
       </section>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-4">
-        {groupList()}
-        <div className="mt-3">
-          {newGroupBox() ?? (
-            <button
-              type="button"
-              onClick={() => setEditing(NEW_GROUP)}
-              className="flex h-9 w-full items-center gap-2 rounded-md border border-dashed border-muted/60 px-3 text-sm font-semibold hover:bg-line/50"
-            >
-              <Plus size={17} /> New group
-            </button>
-          )}
+      <section aria-label="Groups" className="flex min-h-0 flex-1 flex-col pt-3">
+        <div className="px-3">
+          <SectionHeader title="Groups" action="New group" onAction={() => p.newGroup()} />
         </div>
-      </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+          {groups.length === 0 && <p className="px-2 text-sm text-muted">Press + to add files or a folder</p>}
+          {groupList()}
+        </div>
+      </section>
     </nav>
   )
 }
 
 const FAVORITES = 'favorites'
-const NEW_GROUP = 'new-group:'
+
+function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <div className="mb-1 flex h-8 items-center">
+      <h2 className="mr-auto px-2 text-[13px] font-semibold text-muted">{title}</h2>
+      {action && (
+        <IconButton label={action} onClick={onAction}>
+          <Plus size={18} />
+        </IconButton>
+      )}
+    </div>
+  )
+}
 
 type RowProps = { icon: ReactNode; name: string; active: boolean; onClick: () => void; children: ReactNode; drag?: HTMLAttributes<HTMLLIElement> }
 
@@ -304,15 +283,15 @@ function SmallButton({ label, onClick, children }: { label: string; onClick: () 
   )
 }
 
-type NameInputProps = { initial: string; placeholder?: string; onDone: (name: string) => void }
+type NameInputProps = { initial: string; onDone: (name: string) => void }
 
-function NameInput({ initial, placeholder = 'Name', onDone }: NameInputProps) {
+function NameInput({ initial, onDone }: NameInputProps) {
   const [value, setValue] = useState(initial)
   return (
     <input
       autoFocus
-      aria-label={placeholder}
-      placeholder={placeholder}
+      aria-label="Name"
+      placeholder="Name"
       value={value}
       onFocus={(e) => e.target.select()}
       onChange={(e) => setValue(e.target.value)}

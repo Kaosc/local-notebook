@@ -34,7 +34,8 @@ async function scan(folder: FileSystemDirectoryHandle): Promise<Tree> {
   const files: FileSystemFileHandle[] = []
   const inner: FileSystemDirectoryHandle[] = []
   for await (const entry of folder.values()) {
-    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue // thousands of readme files
+    // Hidden files, code libraries with their thousands of readme files, and the notes Office leaves next to an open file.
+    if (/^(\.|~\$)/.test(entry.name) || entry.name === 'node_modules') continue
     if (entry.kind === 'directory') inner.push(entry)
     else if (canOpen(entry.name)) files.push(entry)
   }

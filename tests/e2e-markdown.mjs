@@ -5,7 +5,7 @@ import { openApp } from './app.mjs'
 
 let visits = 0
 const outside = createServer((_, res) => (visits++, res.end())).listen(4196)
-const { page, button, inSidebar, until, putFile, shot, errors, close } = await openApp(4195)
+const { page, button, inSidebar, until, renameGroup, putFile, shot, errors, close } = await openApp(4195)
 
 const notes = `---
 title: Notes
@@ -50,10 +50,9 @@ try {
   await putFile('notes.md', Buffer.from(notes))
   await putFile('other.markdown', Buffer.from('# Other'))
   await button('New group').click()
-  await page.getByPlaceholder('Group name').fill('Reading')
-  await page.keyboard.press('Enter')
   await page.evaluate(() => (window.pick = ['notes.md', 'other.markdown']))
-  await inSidebar('Add files to Reading').click()
+  await button('Choose files').click()
+  await renameGroup('notes', 'Reading')
 
   const text = page.locator('.markdown')
   await text.getByRole('heading', { name: 'Week 1' }).waitFor()

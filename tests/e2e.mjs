@@ -13,7 +13,7 @@ for (let i = 1; i <= 3; i++) {
 const pdf = Buffer.from(await doc.save()).toString('base64')
 
 const app = await openApp(4199)
-const { page, errors, shot, button, inSidebar, until } = app
+const { page, errors, shot, button, inSidebar, until, renameGroup } = app
 /** The small buttons in a row only exist while the pointer is on it. */
 const rowButton = async (row, name) => {
   await page.getByRole('navigation').getByRole('listitem').filter({ has: page.getByRole('button', { name: row, exact: true }) }).last().hover()
@@ -54,16 +54,17 @@ try {
     }
   }, pdf)
 
+  // A new group is made from the files that are picked, and named after the first.
   await button('New group').click()
-  await page.getByPlaceholder('Group name').fill('Leadership and Motivation')
-  await page.keyboard.press('Enter')
+  await shot('0-new-group')
   await page.evaluate(() => (window.pick = ['midterm.pdf']))
-  await inSidebar('Add files to Leadership and Motivation').click()
+  await button('Choose files').click()
   await page.locator('[data-page="0"] canvas').waitFor()
   const number = page.getByLabel('Page number')
   assert.equal(await number.inputValue(), '1')
   await number.click()
   await shot('0-page-focus')
+  await renameGroup('midterm', 'Leadership and Motivation')
 
   // Typing a page number goes there, with or without Enter. Too high a number goes to the last page.
   const topOf = (n) => page.locator(`[data-page="${n - 1}"]`).evaluate((el) => el.getBoundingClientRect().top)
@@ -356,13 +357,8 @@ try {
     )
   await inFolder(['week 1.pdf', 'todo.txt'])
   await button('New group').click()
-  await page.getByPlaceholder('Group name').fill('Statistics')
-  await page.keyboard.press('Enter')
-  await inSidebar('Edit Statistics').click()
-  await button('Link a folder').click()
-  await page.getByRole('dialog').getByText('semester').waitFor()
-  await shot('12-link-folder')
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await button('Choose a folder').click()
+  await renameGroup('semester', 'Statistics')
 
   await inSidebar('week 1').waitFor()
   assert.equal(await inSidebar('todo.txt').count(), 0)
@@ -466,8 +462,9 @@ try {
   // A group made by hand inside another one.
   await toggle('Leadership and Motivation').hover()
   await inSidebar('New group in Leadership and Motivation').click()
-  await page.getByPlaceholder('Group name').fill('Old exams')
-  await page.keyboard.press('Enter')
+  await page.evaluate(() => (window.pick = ['other.pdf']))
+  await button('Choose files').click()
+  await renameGroup('other', 'Old exams')
   await region('Leadership and Motivation').getByRole('region', { name: 'Old exams' }).waitFor()
   await page.mouse.move(700, 600)
   await shot('17-nested-dark')

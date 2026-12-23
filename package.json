@@ -1,7 +1,7 @@
 {
   "name": "local-notebook",
   "version": "0.1.0",
-  "description": "Keep PDFs, ebooks and Markdown files in groups, draw, edit and save, all in the browser",
+  "description": "Keep PDFs, Office files, ebooks and Markdown files in groups, draw, edit and save, all in the browser",
   "scripts": {
     "assets": "node scripts/copy-pdfjs-assets.mjs",
     "predev": "npm run assets",
@@ -10,10 +10,12 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e.mjs && node tests/e2e-books.mjs && node tests/e2e-markdown.mjs"
+    "test:e2e": "node tests/e2e.mjs && node tests/e2e-books.mjs && node tests/e2e-markdown.mjs && node tests/e2e-office.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
+    "@silurus/ooxml": "0.91.2",
+    "@silurus/ooxml-legacy-office": "0.91.2",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.95.0",
     "pdfjs-dist": "^6.5.438",

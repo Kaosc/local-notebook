@@ -4,7 +4,7 @@ import { getPlace, setPlace } from '../lib/store'
 import { useSaved } from '../lib/use-saved'
 import type { Book, Place, TocItem, View } from '../vendor/foliate-js/view.js'
 import { Header } from './Header'
-import { OpenFile, type DocumentProps } from './OpenFile'
+import { CannotOpen, OpenFile, type DocumentProps } from './OpenFile'
 import { Dialog, IconButton } from './ui'
 
 const library = () => import('../vendor/foliate-js/view.js') // only fetched once a book is opened
@@ -36,7 +36,7 @@ async function isProtected(file: File) {
 }
 
 async function load(_: string, file: File) {
-  if (await isProtected(file)) throw new Error('This book is copy-protected')
+  if (await isProtected(file)) throw new CannotOpen('This book is copy-protected, so only the app it was bought for can open it.')
   const book = await (await library()).makeBook(file)
   book.transformTarget?.addEventListener('data', (e) => {
     const { detail } = e as CustomEvent

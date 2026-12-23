@@ -43,6 +43,13 @@ export async function openApp(port) {
     shot: (name) => page.screenshot({ path: `test-output/${name}.png` }),
     button: (name, exact = true) => page.getByRole('button', { name, exact }),
     inSidebar: (name) => page.getByRole('navigation').getByRole('button', { name, exact: true }),
+    renameGroup: async (from, to) => {
+      const nav = page.getByRole('navigation')
+      await nav.getByRole('button', { name: from, exact: true, expanded: true }).hover()
+      await nav.getByRole('button', { name: `Edit ${from}`, exact: true }).click()
+      await page.getByRole('dialog').getByLabel('Name').fill(to)
+      await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+    },
     until: async (check, what) => {
       for (let i = 0; i < 50; i++) {
         if (await check()) return

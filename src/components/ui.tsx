@@ -1,6 +1,6 @@
-import { BookOpen, FileText, NotebookText } from 'lucide-react'
+import { BookOpen, FileSpreadsheet, FileText, FileType, NotebookText, Projector } from 'lucide-react'
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { isBook, isMarkdown } from '../lib/files'
+import { isBook, isMarkdown, officeKind } from '../lib/files'
 
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean }
 
@@ -62,7 +62,10 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   )
 }
 
+const OFFICE_ICONS = { word: FileType, excel: FileSpreadsheet, powerpoint: Projector }
+
 export function FileIcon({ name, className }: { name: string; className?: string }) {
-  const Icon = isBook(name) ? BookOpen : isMarkdown(name) ? NotebookText : FileText
+  const office = officeKind(name)
+  const Icon = office ? OFFICE_ICONS[office] : isBook(name) ? BookOpen : isMarkdown(name) ? NotebookText : FileText
   return <Icon size={16} className={className} />
 }

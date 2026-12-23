@@ -5,7 +5,7 @@ import { openApp } from './app.mjs'
 import { makeEpub, makeMobi } from './make-books.mjs'
 
 const app = await openApp(4198)
-const { page, errors, shot, button, inSidebar, until, putFile } = app
+const { page, errors, shot, button, inSidebar, until, renameGroup, putFile } = app
 
 // Stands in for the internet and counts every connection, even one that never asks for anything.
 let connections = 0
@@ -37,10 +37,9 @@ try {
   await putFile('locked.mobi', makeMobi('<p>secret</p>', 2))
   await putFile('broken.epub', Buffer.from('not a book'))
   await button('New group').click()
-  await page.getByPlaceholder('Group name').fill('Reading')
-  await page.keyboard.press('Enter')
   await page.evaluate(() => (window.pick = ['leading.epub', 'old.mobi', 'broken.epub', 'locked.mobi']))
-  await inSidebar('Add files to Reading').click()
+  await button('Choose files').click()
+  await renameGroup('leading', 'Reading')
 
   // The EPUB opens at its start, with nothing in it running or reaching the internet.
   await page.getByRole('heading', { name: 'leading.epub' }).waitFor()

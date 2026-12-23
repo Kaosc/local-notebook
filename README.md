@@ -1,6 +1,6 @@
 # Local Notebook
 
-A simple notebook for your documents that runs in the browser. Keep PDFs, ebooks and Markdown files together in groups, draw and highlight on the PDFs, and sketch on whiteboards.
+A simple notebook for your documents that runs in the browser. Keep PDFs, Word, Excel and PowerPoint files, ebooks and Markdown files together in groups, draw and highlight on the PDFs, and sketch on whiteboards.
 
 **[Open the app](https://kaosc.github.io/local-notebook/)** in Chrome or Edge on a computer. There is nothing to install and no account to make.
 
@@ -12,17 +12,22 @@ Your files stay on your PC. The app links to them where they are and never uploa
 | --- | --- | --- |
 | PDF | Yes | Yes, by drawing |
 | Markdown (.md) | Yes | Yes, the text |
+| Word (.docx) | Yes | No |
+| Excel (.xlsx) | Yes | No |
+| PowerPoint (.pptx) | Yes | No |
+| Older .doc, .xls, .ppt | Many of them | No |
 | EPUB, MOBI, AZW3 | Yes | No |
 
-Copy-protected books, such as most Kindle purchases, do not open.
+Copy-protected books, such as most Kindle purchases, do not open, and neither do Office files with a password. When an older Office file cannot be shown, the app says so. Saving it as .docx, .xlsx or .pptx in Office fixes that.
 
 ## Features
 
 ### Groups and files
 
 - Sort your files into groups for anything you like, with groups inside groups if you need them.
-- Press + on a group to add files from your PC.
-- Or link a folder to a group: its PDFs, books and Markdown files appear by themselves, and its subfolders become inner groups. New files show up when you come back to the app.
+- Press + next to Groups and choose files or a folder. The group is made and named for you, and you can rename it later.
+- A group made from a folder follows it: its files appear by themselves, and its subfolders become inner groups. New files show up when you come back to the app.
+- Point at a group to add more files, rename it, link a folder or make a group inside it.
 - Star the files you use most to keep them under Favorites.
 - Drag groups and favorites into the order you like.
 - If a file was moved or deleted, the app tells you and lets you find it again or remove it.
@@ -34,6 +39,13 @@ Copy-protected books, such as most Kindle purchases, do not open.
 - Save to the original file or to a copy, your choice every time.
 - Your drawings also show in other PDF apps, and you can still erase them here later.
 - Zoom, fit to width or page, and jump to any page.
+
+### Word, Excel and PowerPoint
+
+- Pages and slides look close to how they do in Office, with their pictures, tables and charts.
+- Zoom, fit to width or page, and jump to any page or slide.
+- Excel files show their sheets as tabs at the bottom.
+- For reading only, so nothing in the file can change.
 
 ### Reading books
 
