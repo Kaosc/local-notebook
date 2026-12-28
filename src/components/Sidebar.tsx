@@ -63,88 +63,86 @@ export function Sidebar(p: Props) {
     const hasInner = groups.some((g) => g.parent === group.id)
     return (
       <section key={group.id} data-group aria-label={group.name} className="relative pt-2" {...reorder.slot(list, group.id)}>
-        {/* A thin outline shows what belongs to a group inside another one. */}
-        <div className={group.parent ? 'rounded-md border border-edge px-1 pb-1' : ''}>
-          <div className="group relative flex items-start" {...reorder.grip(list, group.id, ids)}>
-            <h2 className="min-w-0 flex-1 text-[15px] leading-tight font-semibold">
-              <button
-                type="button"
-                aria-expanded={open}
-                title={group.name}
-                onClick={() => p.toggleGroup(group.id)}
-                className="flex min-h-9 w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left"
-              >
-                <ChevronDown
-                  size={16}
-                  className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`}
-                />
-                <span className="min-w-0 wrap-break-word">{group.name}</span>
-              </button>
-            </h2>
-            {/* Lies over the name, so the name gets the full width the rest of the time. */}
-            <div className="pointer-events-none absolute top-0 right-0 flex h-9 items-center [&_button]:pointer-events-auto rounded-r-md bg-sidebar pl-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:static pointer-coarse:opacity-100">
-              {!open && (
-                <span className="px-1 text-sm text-muted tabular-nums">
-                  {withInner(groups, group.id).reduce((sum, g) => sum + g.files.length, 0)}
-                </span>
-              )}
-              <SmallButton label={`Edit ${group.name}`} onClick={() => p.editGroup(group.id)}>
-                <Pencil size={14} />
-              </SmallButton>
-              <SmallButton label={`New group in ${group.name}`} onClick={() => p.newGroup(group.id)}>
-                <FolderPlus size={15} />
-              </SmallButton>
-              <IconButton label={`Add files to ${group.name}`} onClick={() => p.addFiles(group.id)}>
-                <Plus size={18} />
-              </IconButton>
-            </div>
+        <div className="group relative flex items-start" {...reorder.grip(list, group.id, ids)}>
+          <h2 className="min-w-0 flex-1 text-[15px] leading-tight font-semibold">
+            <button
+              type="button"
+              aria-expanded={open}
+              title={group.name}
+              onClick={() => p.toggleGroup(group.id)}
+              className="flex min-h-9 w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left"
+            >
+              <ChevronDown
+                size={16}
+                className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`}
+              />
+              <span className="min-w-0 wrap-break-word">{group.name}</span>
+            </button>
+          </h2>
+          {/* Lies over the name, so the name gets the full width the rest of the time. */}
+          <div className="pointer-events-none absolute top-0 right-0 flex h-9 items-center [&_button]:pointer-events-auto rounded-r-md bg-sidebar pl-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:static pointer-coarse:opacity-100">
+            {!open && (
+              <span className="px-1 text-sm text-muted tabular-nums">
+                {withInner(groups, group.id).reduce((sum, g) => sum + g.files.length, 0)}
+              </span>
+            )}
+            <SmallButton label={`Edit ${group.name}`} onClick={() => p.editGroup(group.id)}>
+              <Pencil size={14} />
+            </SmallButton>
+            <SmallButton label={`New group in ${group.name}`} onClick={() => p.newGroup(group.id)}>
+              <FolderPlus size={15} />
+            </SmallButton>
+            <IconButton label={`Add files to ${group.name}`} onClick={() => p.addFiles(group.id)}>
+              <Plus size={18} />
+            </IconButton>
           </div>
-          {group.folder && !group.fromFolder && (
-            <FolderNotice
-              state={p.folderStates[group.id]}
-              folder={group.folder.name}
-              onAllow={() => p.allowFolder(group.id)}
-              onEdit={() => p.editGroup(group.id)}
-            />
-          )}
-          {open && (
-            <>
-              {hasInner && <div className="ml-2">{groupList(group.id)}</div>}
-              {group.files.length > 0 ? (
-                <ul className="mt-1 pl-1">
-                  {group.files.map((file) => {
-                    const starred = p.library.favorites.includes(file.id)
-                    return (
-                      <Row
-                        key={file.id}
-                        icon={<FileIcon name={file.name} />}
-                        name={titleOf(file.name)}
-                        active={p.selected?.id === file.id}
-                        onClick={() => p.select({ type: 'file', id: file.id })}
-                      >
-                        <SmallButton
-                          label={`${starred ? 'Unstar' : 'Star'} ${file.name}`}
-                          onClick={() => p.toggleFavorite(file.id)}
-                        >
-                          <Star size={15} className={starred ? 'fill-current' : ''} />
-                        </SmallButton>
-                        <SmallButton label={`Remove ${file.name} from group`} onClick={() => p.removeFile(file.id)}>
-                          <X size={15} />
-                        </SmallButton>
-                      </Row>
-                    )
-                  })}
-                </ul>
-              ) : (
-                !hasInner && (
-                  <p className="mt-1 pl-3 text-sm text-muted">
-                    {group.folder ? 'Nothing in the folder yet' : 'Press + to add files'}
-                  </p>
-                )
-              )}
-            </>
-          )}
         </div>
+        {group.folder && !group.fromFolder && (
+          <FolderNotice
+            state={p.folderStates[group.id]}
+            folder={group.folder.name}
+            onAllow={() => p.allowFolder(group.id)}
+            onEdit={() => p.editGroup(group.id)}
+          />
+        )}
+        {open && (
+          // A thin line runs down from the arrow, like the indent lines in a code editor.
+          <div className="ml-3 border-l border-line pl-0.5">
+            {hasInner && groupList(group.id)}
+            {group.files.length > 0 ? (
+              <ul className="mt-1">
+                {group.files.map((file) => {
+                  const starred = p.library.favorites.includes(file.id)
+                  return (
+                    <Row
+                      key={file.id}
+                      icon={<FileIcon name={file.name} />}
+                      name={titleOf(file.name)}
+                      active={p.selected?.id === file.id}
+                      onClick={() => p.select({ type: 'file', id: file.id })}
+                    >
+                      <SmallButton
+                        label={`${starred ? 'Unstar' : 'Star'} ${file.name}`}
+                        onClick={() => p.toggleFavorite(file.id)}
+                      >
+                        <Star size={15} className={starred ? 'fill-current' : ''} />
+                      </SmallButton>
+                      <SmallButton label={`Remove ${file.name} from group`} onClick={() => p.removeFile(file.id)}>
+                        <X size={15} />
+                      </SmallButton>
+                    </Row>
+                  )
+                })}
+              </ul>
+            ) : (
+              !hasInner && (
+                <p className="mt-1 pl-2 text-sm text-muted">
+                  {group.folder ? 'Nothing in the folder yet' : 'Press + to add files'}
+                </p>
+              )
+            )}
+          </div>
+        )}
       </section>
     )
   }

@@ -510,10 +510,11 @@ try {
   await page.getByRole('main').getByRole('region', { name: 'labs' }).first().waitFor()
   await shot('18-home-nested')
 
-  // Only groups inside another one have an outline.
-  const outlined = (name) =>
-    region(name).evaluate((el) => getComputedStyle(el.firstElementChild).borderTopWidth !== '0px')
-  assert.deepEqual([await outlined('Statistics'), await outlined('labs'), await outlined('lab 1')], [false, true, true])
+  // Every level has its own indent line.
+  const lineAt = (name) =>
+    region(name).evaluate((el) => [...el.children].find((c) => getComputedStyle(c).borderLeftWidth === '1px').offsetLeft + el.getBoundingClientRect().left)
+  const lines = [await lineAt('Statistics'), await lineAt('labs'), await lineAt('lab 1')]
+  assert.ok(lines[0] < lines[1] && lines[1] < lines[2])
 
   // Removing an inner group keeps its subfolder away. A subfolder deleted on disk takes its group along.
   await toggle('exams').hover()
