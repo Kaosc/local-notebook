@@ -109,9 +109,9 @@ export function Sidebar(p: Props) {
           )}
           {open && (
             <>
-              {hasInner && <div className="ml-3">{groupList(group.id)}</div>}
+              {hasInner && <div className="ml-2">{groupList(group.id)}</div>}
               {group.files.length > 0 ? (
-                <ul className="mt-1">
+                <ul className="mt-1 pl-1">
                   {group.files.map((file) => {
                     const starred = p.library.favorites.includes(file.id)
                     return (
@@ -137,7 +137,7 @@ export function Sidebar(p: Props) {
                 </ul>
               ) : (
                 !hasInner && (
-                  <p className="mt-1 pl-2 text-sm text-muted">
+                  <p className="mt-1 pl-3 text-sm text-muted">
                     {group.folder ? 'Nothing in the folder yet' : 'Press + to add files'}
                   </p>
                 )
@@ -172,8 +172,8 @@ export function Sidebar(p: Props) {
 
       <section aria-label="Whiteboards" className="border-b border-edge p-3">
         <SectionHeader title="Whiteboards" action="New whiteboard" onAction={p.addBoard} />
-        {p.library.boards.length === 0 && <p className="px-2 text-sm text-muted">Press + for a new whiteboard</p>}
-        <ul className="max-h-48 overflow-y-auto">
+        {p.library.boards.length === 0 && <p className="px-3 text-sm text-muted">Press + for a new whiteboard</p>}
+        <ul className="max-h-48 overflow-y-auto pl-1">
           {p.library.boards.map((board) =>
             editing === board.id ? (
               <li key={board.id}>{nameBox(board.id, board.name, (name) => p.renameBoard(board.id, name))}</li>
@@ -200,9 +200,9 @@ export function Sidebar(p: Props) {
       <section aria-label="Favorites" className="border-b border-edge p-3">
         <SectionHeader title="Favorites" />
         {favorites.length === 0 ? (
-          <p className="px-2 text-sm text-muted">Star a file to keep it here</p>
+          <p className="px-3 text-sm text-muted">Star a file to keep it here</p>
         ) : (
-          <ul className="max-h-48 overflow-y-auto">
+          <ul className="max-h-48 overflow-y-auto pl-1">
             {favorites.map((file) => (
               <Row
                 key={file.id}
@@ -229,8 +229,8 @@ export function Sidebar(p: Props) {
           <SectionHeader title="Groups" action="New group" onAction={() => p.newGroup()} />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-          {groups.length === 0 && <p className="px-2 text-sm text-muted">Press + to add files or a folder</p>}
-          {groupList()}
+          {groups.length === 0 && <p className="px-3 text-sm text-muted">Press + to add files or a folder</p>}
+          <div className="pl-1">{groupList()}</div>
         </div>
       </section>
     </nav>
